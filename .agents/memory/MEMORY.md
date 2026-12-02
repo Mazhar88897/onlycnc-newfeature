@@ -1,0 +1,2 @@
+- [CNC tool suite direction](cnc-suite.md) — new tools should match the Grid Gcode Generator; a shared tool-selection landing page is planned later.
+- [Preview component generics](preview-generics.md) — infer JSX component generics to avoid development preview instrumentation parse errors.

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Only CNCs · Halftone Generator"
+description = "Browser-based raster-to-halftone SVG generator for CNC V-bit plunge drilling, with physical sizing, safe dot spacing and plunge depth estimates."
+version = "1.0.0"
+id = "artifacts/halftone-generator"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20974
+
+[services.development]
+run = "pnpm --filter @workspace/halftone-generator run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/halftone-generator", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/halftone-generator/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20974"
+BASE_PATH = "/"
