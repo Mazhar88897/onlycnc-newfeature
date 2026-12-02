@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
   Sun,
+  WandSparkles,
 } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
@@ -24,6 +25,7 @@ import {
   type Settings,
 } from '@/lib/halftone';
 import { createSampleImage } from '@/lib/sample';
+import { recommendFromImage } from '@/lib/recommend';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -243,10 +245,15 @@ export default function HalftonePage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [box, setBox] = useState({ w: 800, h: 600 });
+  const [recommendation, setRecommendation] = useState<{ previous: Settings; applied: Settings; explanation: string } | null>(null);
+  const [recommendError, setRecommendError] = useState<string | null>(null);
+  const [recommending, setRecommending] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const latestInputs = useRef({ image, settings });
+  latestInputs.current = { image, settings };
 
   const aspect = image ? image.width / image.height : settings.width / settings.height;
   const invalid = validate(settings);
@@ -255,6 +262,8 @@ export default function HalftonePage() {
 
   /* --- image loading --- */
   const adoptImage = useCallback((bmp: ImageBitmap, name: string, sample: boolean) => {
+    setRecommendation(null);
+    setRecommendError(null);
     setImage(bmp);
     setImageName(name);
     setIsSample(sample);
@@ -312,7 +321,7 @@ export default function HalftonePage() {
 
   const stale = pending || !computed || computed.settings !== settings || computed.source !== image;
   const result = computed?.result;
-  const canExport = !stale && !invalid && !!result && !result.error && !computeError && result.holes.length > 0;
+  const canExport = !recommending && !stale && !invalid && !!result && !result.error && !computeError && result.holes.length > 0;
 
   /* --- workspace sizing --- */
   useEffect(() => {
@@ -388,6 +397,28 @@ export default function HalftonePage() {
   }, [computed, view, bg, dispW, dispH, image]);
 
   /* --- actions --- */
+  const recommend = async () => {
+    if (!image || invalid || recommending) return;
+    setRecommending(true);
+    setRecommendError(null);
+    // Yield a frame so the busy state paints before bounded browser analysis.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    try {
+      if (latestInputs.current.image !== image || latestInputs.current.settings !== settings) return;
+      const original = processImage(image, {
+        ...settings, brightness: 0, contrast: 0, gamma: 1, blur: 0, invert: false,
+      });
+      const next = recommendFromImage(original, settings);
+      setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation });
+      setSettings(next.settings);
+      setView('halftone');
+    } catch (error) {
+      setRecommendError(error instanceof Error ? error.message : 'Could not analyse this image.');
+    } finally {
+      setRecommending(false);
+    }
+  };
+
   const exportSvg = () => {
     if (!canExport || !result) return;
     try {
@@ -408,6 +439,8 @@ export default function HalftonePage() {
   };
 
   const reset = () => {
+    setRecommendation(null);
+    setRecommendError(null);
     setUnit('mm');
     setLock(true);
     setZoom(1);
@@ -515,6 +548,30 @@ export default function HalftonePage() {
               <button data-testid="button-sample" onClick={loadSample} className="text-[11px] text-[#7d8b9a] hover:text-[#00b9b3] underline underline-offset-2">Use built-in sample instead</button>
             )}
             {loadError && <p data-testid="text-load-error" className="text-[11px] text-[#ef6a5e]">{loadError}</p>}
+            <button
+              type="button"
+              data-testid="button-recommend"
+              onClick={recommend}
+              disabled={!image || !!invalid || recommending}
+              aria-busy={recommending}
+              className="w-full h-9 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <WandSparkles className="h-3.5 w-3.5" />
+              {recommending ? 'Analysing image…' : 'Recommend Settings'}
+            </button>
+            <p className="text-[10.5px] leading-snug text-[#7d8b9a]">Fits tones and dot spacing to the original image. Keeps your size and machining limits.</p>
+            {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
+            {recommendation && (
+              <div role="status" data-testid="text-recommendation" className="space-y-2 border-l-2 border-[#00b9b3] pl-2 text-[11px] leading-relaxed text-[#a4b2bf]">
+                <p>{recommendation.explanation}</p>
+                {settings !== recommendation.applied && <p>Settings have been edited since the recommendation.</p>}
+                <button type="button" data-testid="button-undo-recommend" onClick={() => {
+                  setSettings(recommendation.previous);
+                  setRecommendation(null);
+                  setRecommendError(null);
+                }} className="text-[#00d2ca] underline underline-offset-2">Restore settings from before recommendation</button>
+              </div>
+            )}
           </Section>
 
           <Section title="Pre-processing">
