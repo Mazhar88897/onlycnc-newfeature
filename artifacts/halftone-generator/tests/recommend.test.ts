@@ -19,13 +19,41 @@ test('preserves every physical constraint and does not mutate inputs', () => {
   const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, minDiameter: 0.4, gap: 0.8, stockThickness: 6, angle: 60, border: true, invert: true };
   const before = { ...current };
   const result = recommendFromImage(image(160, 120, x => x * 255 / 159), current);
-  const changed = new Set(['brightness', 'contrast', 'gamma', 'blur', 'pitch', 'layout']);
+  const changed = new Set(['brightness', 'contrast', 'gamma', 'blur', 'pitch', 'layout', 'jitter']);
   for (const key of Object.keys(current) as (keyof typeof current)[]) {
     if (!changed.has(key)) assert.equal(result.settings[key], current[key], key);
   }
   assert.deepEqual(current, before);
   assert.equal(result.settings.layout, 'hex');
   assert.ok(result.settings.pitch >= current.maxDiameter + current.gap);
+});
+
+test('image-only mode preserves every halftone setting for each layout', () => {
+  const source = image(120, 120, x => x * 255 / 119);
+  for (const layout of ['grid', 'hex', 'jitter'] as const) {
+    const current = { ...DEFAULT_SETTINGS, layout, pitch: 5.25, jitter: 0.65, brightness: 74, contrast: 37 };
+    const { settings, explanation } = recommendFromImage(source, current, 'image');
+    const imageFields = new Set(['brightness', 'contrast', 'gamma', 'blur']);
+    for (const key of Object.keys(current) as (keyof typeof current)[]) {
+      if (!imageFields.has(key)) assert.equal(settings[key], current[key], `${layout}: ${key}`);
+    }
+    assert.notEqual(settings.brightness, current.brightness);
+    assert.match(explanation, /All halftone/);
+  }
+});
+
+test('combined mode adjusts image and halftone settings without relaxing machining limits', () => {
+  const current = { ...DEFAULT_SETTINGS, layout: 'jitter' as const, jitter: 0.8, pitch: 10, brightness: 74 };
+  const { settings } = recommendFromImage(image(160, 160, () => 128), current, 'all');
+  assert.notEqual(settings.brightness, current.brightness);
+  assert.notEqual(settings.pitch, current.pitch);
+  assert.equal(settings.layout, 'hex');
+  assert.equal(settings.jitter, 0);
+  assert.equal(settings.maxDiameter, current.maxDiameter);
+  assert.equal(settings.minDiameter, current.minDiameter);
+  assert.equal(settings.gap, current.gap);
+  assert.equal(settings.width, current.width);
+  assert.equal(settings.height, current.height);
 });
 
 test('fits midtone coverage closer to original than neutral settings', () => {

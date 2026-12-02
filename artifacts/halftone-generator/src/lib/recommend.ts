@@ -5,6 +5,8 @@ export interface Recommendation {
   explanation: string;
 }
 
+export type RecommendationMode = 'image' | 'all';
+
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 /**
@@ -12,7 +14,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
  * user's currently adjusted image. Machining constraints are never relaxed.
  * This is a bounded local heuristic, not a guarantee of photographic fidelity.
  */
-export function recommendFromImage(image: ImageData, current: Settings): Recommendation {
+export function recommendFromImage(image: ImageData, current: Settings, mode: RecommendationMode = 'all'): Recommendation {
   const inset = current.border ? current.borderThickness + current.borderGap : 0;
   const width = current.width - 2 * inset;
   const height = current.height - 2 * inset;
@@ -51,7 +53,13 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
   const count = () => Math.ceil(width / pitch) * Math.ceil(height / (pitch * Math.sqrt(3) / 2));
   while (count() > 18_000) pitch *= 1.02;
   pitch = Math.ceil(pitch * 1000) / 1000;
-  const coverage = Math.min(1, Math.PI * current.maxDiameter ** 2 / (2 * Math.sqrt(3) * pitch ** 2));
+  if (mode === 'image') pitch = current.pitch;
+  if (!Number.isFinite(pitch) || pitch <= 0) throw new Error('Set a valid dot spacing before recommending image settings.');
+  const layout = mode === 'all' ? 'hex' : current.layout;
+  const cellArea = pitch ** 2 * (layout === 'grid' ? 1 : Math.sqrt(3) / 2);
+  const coverage = Math.PI * current.maxDiameter ** 2 / (4 * cellArea);
+  const safeDiameter = Math.max(0, Math.min(current.maxDiameter, pitch - current.gap));
+  const maxDarkness = (safeDiameter / current.maxDiameter) ** 2;
   const threshold = (current.minDiameter / current.maxDiameter) ** 2;
   let best = { brightness: 0, contrast: 0, gamma: 1, score: Infinity };
   // Search a small, deterministic set. Score actual circle-area coverage, with
@@ -67,7 +75,8 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
           const adjusted = Math.pow(clamp((original - 0.5) * (1 + contrast / 100) + 0.5 + brightness / 100, 0, 1), 1 / gamma);
           const darkness = current.invert ? adjusted : 1 - adjusted;
           const target = current.invert ? original : 1 - original;
-          const rendered = darkness < threshold ? 0 : coverage * darkness;
+          const retained = Math.min(darkness, maxDarkness);
+          const rendered = retained < threshold ? 0 : coverage * retained;
           error += weight * (rendered - target) ** 2;
         }
         const score = error / total + 0.0005 * ((brightness / 30) ** 2 + (contrast / 60) ** 2 + (Math.log(gamma)) ** 2);
@@ -85,12 +94,11 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
     contrast: best.contrast,
     gamma: best.gamma,
     blur,
-    pitch,
-    layout: 'hex',
+    ...(mode === 'all' ? { pitch, layout: 'hex' as const, jitter: 0 } : {}),
   };
-  const limited = coverage < 0.45 || current.minDiameter > current.maxDiameter * 0.4;
+  const limited = coverage * maxDarkness < 0.45 || current.minDiameter > current.maxDiameter * 0.4;
   return {
     settings,
-    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing. Output size, border, hole limits, material gap, inversion and V-bit settings were kept.${limited ? ' Your hole limits or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone before exporting.`,
+    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}${mode === 'all' ? ', and regular hex spacing with jitter off' : ''}. ${mode === 'image' ? 'All halftone, output and V-bit settings were kept.' : 'Output size, border, hole limits, material gap, inversion and V-bit settings were kept.'}${limited ? ' Your hole limits or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone before exporting.`,
   };
 }
