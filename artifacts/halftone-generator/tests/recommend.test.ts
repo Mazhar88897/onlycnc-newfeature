@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recommendFromImage } from '../src/lib/recommend.ts';
 import { DEFAULT_SETTINGS, MAX_HOLE_DIAMETER_MM, clampMaxHoleDiameter, generatePattern, createSvg } from '../src/lib/halftone.ts';
+import { gapPercentage } from '../src/lib/spacing.ts';
 
 function image(width: number, height: number, value: (x: number, y: number) => number): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -15,20 +16,21 @@ function image(width: number, height: number, value: (x: number, y: number) => n
   return { data, width, height, colorSpace: 'srgb' } as ImageData;
 }
 
-test('preserves every physical constraint and does not mutate inputs', () => {
+test('preserves output constraints and gap percentage without mutating inputs', () => {
   const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, gap: 0.8, stockThickness: 6, angle: 60, border: true, invert: true };
   const before = { ...current };
   const result = recommendFromImage(image(160, 120, x => x * 255 / 159), current);
-  const changed = new Set(['brightness', 'contrast', 'gamma', 'blur', 'pitch', 'layout', 'jitter']);
+  const changed = new Set(['brightness', 'contrast', 'gamma', 'blur', 'pitch', 'gap', 'layout', 'jitter']);
   for (const key of Object.keys(current) as (keyof typeof current)[]) {
     if (!changed.has(key)) assert.equal(result.settings[key], current[key], key);
   }
   assert.deepEqual(current, before);
   assert.equal(result.settings.layout, 'hex');
-  assert.ok(result.settings.pitch >= current.maxDiameter + current.gap);
+  assert.ok(result.settings.pitch >= current.maxDiameter + result.settings.gap - 1e-10);
+  assert.ok(Math.abs(gapPercentage(result.settings) - gapPercentage(current)) < 1e-10);
 });
 
-test('combined mode adjusts image and halftone settings without relaxing machining limits', () => {
+test('combined recommendation adjusts image and spacing while preserving gap percentage', () => {
   const current = { ...DEFAULT_SETTINGS, layout: 'jitter' as const, jitter: 0.8, pitch: 10, brightness: 74 };
   const { settings } = recommendFromImage(image(160, 160, () => 128), current);
   assert.notEqual(settings.brightness, current.brightness);
@@ -36,7 +38,7 @@ test('combined mode adjusts image and halftone settings without relaxing machini
   assert.equal(settings.layout, 'hex');
   assert.equal(settings.jitter, 0);
   assert.equal(settings.maxDiameter, current.maxDiameter);
-  assert.equal(settings.gap, current.gap);
+  assert.ok(Math.abs(gapPercentage(settings) - gapPercentage(current)) < 1e-10);
   assert.equal(settings.width, current.width);
   assert.equal(settings.height, current.height);
 });

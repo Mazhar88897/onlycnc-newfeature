@@ -29,6 +29,7 @@ import {
 } from '@/lib/halftone';
 import { createSampleImage } from '@/lib/sample';
 import { recommendFromImage } from '@/lib/recommend';
+import { MIN_PITCH_MM, PITCH_SLIDER_MAX_MM, MAX_GAP_PERCENT, gapPercentage, withPitch, withGapPercentage, effectiveMaxDiameter } from '@/lib/spacing';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -147,6 +148,8 @@ function SliderField({
       <input
         data-testid={`slider-${testId}`}
         type="range"
+        aria-label={label}
+        aria-valuetext={display}
         className="rng"
         style={{ ['--p' as string]: `${p}%` }}
         min={min}
@@ -264,6 +267,11 @@ export default function HalftonePage() {
 
   const aspect = image ? image.width / image.height : settings.width / settings.height;
   const invalid = validate(settings);
+  const gapPercent = gapPercentage(settings);
+  const spacingMaxDiameter = effectiveMaxDiameter(settings);
+  const pitchSliderMax = Math.max(PITCH_SLIDER_MAX_MM, settings.pitch);
+  const updatePitch = (pitch: number) => setSettings(s => withPitch(s, pitch));
+  const updateGapPercent = (percentage: number) => setSettings(s => withGapPercentage(s, percentage));
 
   const set = useCallback(<K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v })), []);
 
@@ -496,7 +504,7 @@ export default function HalftonePage() {
         {recommending ? 'Analysing image…' : 'Recommended Settings'}
       </button>
       <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
-        Adjusts image tones and smoothing, plus halftone spacing and layout. Keeps your output size, border, maximum hole size, minimum gap and V-bit settings.
+        Adjusts image tones and smoothing, plus halftone spacing and layout. Keeps your gap percentage, output size, border, maximum hole size and V-bit settings.
       </p>
       {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
       {recommendation && (
@@ -651,9 +659,52 @@ export default function HalftonePage() {
                 <span>Cap: {unit === 'mm' ? '25 mm' : '0.98425 in'}</span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {lenField('Pitch (c-to-c)', 'pitch', 'input-pitch')}
-              {lenField('Min web / gap', 'gap', 'input-gap')}
+            <div className="space-y-1">
+              <NumField
+                label="Dot Spacing — Pitch (centre-to-centre)"
+                testId="input-pitch"
+                value={toU(settings.pitch, unit)}
+                onCommit={v => updatePitch(fromU(v, unit))}
+                suffix={unit}
+                step={unit === 'in' ? 0.001 : 0.1}
+                min={toU(MIN_PITCH_MM, unit)}
+                digits={unit === 'in' ? 5 : 3}
+              />
+              <input
+                type="range"
+                data-testid="slider-pitch"
+                aria-label="Dot Spacing — Pitch"
+                aria-valuetext={`${toU(settings.pitch, unit).toFixed(unit === 'in' ? 5 : 3)} ${unit}`}
+                className="rng"
+                min={MIN_PITCH_MM}
+                max={pitchSliderMax}
+                step={0.01}
+                value={settings.pitch}
+                style={{ ['--p' as string]: `${(settings.pitch - MIN_PITCH_MM) / (pitchSliderMax - MIN_PITCH_MM) * 100}%` }}
+                onChange={e => updatePitch(Number(e.target.value))}
+              />
+              <p className="text-[10.5px] text-[#7d8b9a]">Smaller spacing gives more dots and potentially finer detail, but increases machining time.</p>
+            </div>
+            <div className="space-y-1">
+              <SliderField
+                testId="gap-percent"
+                label="Material Gap (% of Pitch)"
+                min={0}
+                max={Math.max(MAX_GAP_PERCENT, gapPercent)}
+                step={0.5}
+                value={gapPercent}
+                onChange={value => updateGapPercent(Math.min(MAX_GAP_PERCENT, value))}
+                display={`${Number(gapPercent.toFixed(2))}% · ${toU(settings.gap, unit).toFixed(unit === 'in' ? 5 : 3)} ${unit}`}
+              />
+              <p data-testid="text-physical-gap" className="text-[10.5px] leading-snug text-[#7d8b9a]">
+                Minimum material bridge: <span className="font-mono text-[#c4ced7]">{toU(settings.gap, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>. Scales with spacing—check it suits your stock.
+              </p>
+              {settings.gap === 0 && <p role="status" className="text-[11px] text-[#f0b04a]">0% leaves no guaranteed material bridge; adjacent holes may touch.</p>}
+            </div>
+            <div data-testid="text-effective-max-diameter" className={cn('text-[11px] leading-relaxed border border-[#262c35] rounded-[2px] px-2 py-1.5', spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'text-[#f0b04a]' : 'text-[#7d8b9a]')}>
+              {spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'Spacing limits maximum hole Ø to ' : 'Maximum hole Ø allowed by spacing: '}
+              <span className="font-mono">{toU(spacingMaxDiameter, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>.
+              {' Borders'}{settings.layout === 'jitter' ? ' and jittered neighbours' : ''} may reduce individual holes further.
             </div>
             <div>
               <span className="block text-[11px] text-[#7d8b9a] mb-1">Layout</span>
@@ -802,7 +853,8 @@ export default function HalftonePage() {
           <ol className="space-y-2.5 text-[12.5px] text-[#c4ced7] list-decimal pl-4 marker:text-[#00b9b3] marker:font-mono">
             <li>Load a PNG, JPG or WebP. Tune brightness, contrast, gamma and blur while watching the Grayscale view.</li>
             <li>Set the physical width/height. With the ratio locked, the other side follows the image proportions.</li>
-            <li>Set maximum hole diameter with the slider or type its value (up to 25 mm, approximately 0.98425 in). Minimum hole size is always zero; white areas have no hole. Set pitch and minimum web. Diameters are clamped automatically so neighbouring holes never break through.</li>
+            <li>Set maximum hole diameter with the slider or type its value (up to 25 mm, approximately 0.98425 in). Minimum hole size is always zero; white areas have no hole. Adjust Dot Spacing with the slider or numeric input, then Material Gap as a percentage of spacing. For example, 4 mm spacing at 20% leaves 0.8 mm between holes and permits at most a 3.2 mm hole.</li>
+            <li>The gap percentage stays fixed when spacing changes, including recommendations, so the physical bridge changes too. Check the displayed mm/in gap suits your stock. Hole diameters are automatically reduced when spacing, borders or jitter require it.</li>
             <li>Pick Grid, Hex or Jittered layout. Jitter keeps the same clearance rules.</li>
             <li>Select your V-bit angle. Depth = (Ø / 2) / tan(angle / 2). Set stock thickness to get a warning if a plunge would cut through.</li>
             <li>Export SVG. The file has exact physical width/height, a <span className="font-mono text-[#00b9b3]">border</span> group and a <span className="font-mono text-[#00b9b3]">vbit-holes</span> group of circles — assign a drilling or V-carve plunge toolpath in VCarve, Aspire, Fusion 360 or Carbide Create.</li>

@@ -8,11 +8,11 @@ New tools sit alongside the Grid Gcode Generator and should use its UI as the st
 
 **How to apply:** Maintain the shared Only CNCs identity and compatible navigation when adding tools. For photo-based halftone work, provide light and dark preview backgrounds independently from tone inversion.
 
-Automatic image recommendations must preserve physical output size and machining constraints, including hole limits, minimum material gap, border, bit angle and stock thickness.
+Automatic image recommendations must preserve physical output size, maximum hole limit, the selected material-gap percentage, border, bit angle and stock thickness.
 
-**Why:** Visual fidelity alone is not a safe reason to relax user-selected machining limits. Recommendations can improve tones and packing without silently increasing plunge depths or reducing material bridges.
+**Why:** Visual fidelity alone is not a safe reason to relax user-selected machining limits. The user approved expressing material gap as a percentage of pitch rather than a fixed physical gap.
 
-**How to apply:** Optimise image controls and spacing within existing constraints, disclose when limits restrict fidelity, and allow restoring the previous settings.
+**How to apply:** Optimise image controls and spacing within existing constraints and allow restoring previous settings. Preserve the selected gap percentage when pitch changes, including recommendations. The physical gap scales with pitch, so show it prominently in mm/in and explain that it must suit the stock. When converting existing settings, preserve their ratio rather than applying a new default.
 
 Minimum hole size must always be zero; it is not a user-adjustable machining limit.
 

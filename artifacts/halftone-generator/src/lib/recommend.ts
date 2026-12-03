@@ -1,4 +1,5 @@
 import { MAX_HOLE_DIAMETER_MM, type Settings } from './halftone.ts';
+import { gapPercentage, withPitch } from './spacing.ts';
 
 export interface Recommendation {
   settings: Settings;
@@ -9,7 +10,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 
 /**
  * Fit perceived black-dot coverage to the ORIGINAL grayscale image, not the
- * user's currently adjusted image. Machining constraints are never relaxed.
+ * user's currently adjusted image. The selected gap percentage is preserved.
  * This is a bounded local heuristic, not a guarantee of photographic fidelity.
  */
 export function recommendFromImage(image: ImageData, current: Settings): Recommendation {
@@ -22,6 +23,9 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
     throw new Error('Set valid output dimensions, border, maximum hole size (up to 25 mm) and minimum gap before recommending settings.');
   }
   if (image.width < 1 || image.height < 1) throw new Error('Load an image first.');
+  const gapPercent = gapPercentage(current);
+  if (gapPercent >= 100) throw new Error('Reduce Material Gap below 100% to leave room for holes.');
+  const gapRatio = gapPercent / 100;
   const histogram = new Float64Array(256);
   let gradient = 0, laplacian = 0, samples = 0;
   const at = (x: number, y: number) => image.data[(y * image.width + x) * 4]! / 255;
@@ -40,7 +44,7 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
   // Two source pixels per site avoids inventing detail that is not in the file.
   // Dense hex packing is regular (no random displacement) and maximises coverage.
   let pitch = Math.max(
-    current.maxDiameter + current.gap,
+    current.maxDiameter / (1 - gapRatio),
     width * 2 / image.width,
     height * 2 / image.height,
     Math.sqrt(width * height / (18_000 * Math.sqrt(3) / 2)),
@@ -49,9 +53,10 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
   while (count() > 18_000) pitch *= 1.02;
   pitch = Math.ceil(pitch * 1000) / 1000;
   if (!Number.isFinite(pitch) || pitch <= 0) throw new Error('Set a valid dot spacing before recommending image settings.');
+  const spacing = withPitch(current, pitch);
   const cellArea = pitch ** 2 * Math.sqrt(3) / 2;
   const coverage = Math.PI * current.maxDiameter ** 2 / (4 * cellArea);
-  const safeDiameter = Math.max(0, Math.min(current.maxDiameter, pitch - current.gap));
+  const safeDiameter = Math.max(0, Math.min(current.maxDiameter, pitch - spacing.gap));
   const maxDarkness = (safeDiameter / current.maxDiameter) ** 2;
   let best = { brightness: 0, contrast: 0, gamma: 1, score: Infinity };
   // Search a small, deterministic set. Score actual circle-area coverage, with
@@ -81,7 +86,7 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
   const noisy = roughness > 0.045 && roughness > edgeStrength * 1.35;
   const blur = noisy ? (roughness > 0.12 ? 1 : 0.5) : 0;
   const settings: Settings = {
-    ...current,
+    ...spacing,
     brightness: best.brightness,
     contrast: best.contrast,
     gamma: best.gamma,
@@ -93,6 +98,6 @@ export function recommendFromImage(image: ImageData, current: Settings): Recomme
   const limited = coverage * maxDarkness < 0.45;
   return {
     settings,
-    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing with jitter off. Output size, border, maximum hole size, material gap, inversion and V-bit settings were kept. Minimum hole size is always zero.${limited ? ' Your maximum hole size or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone before exporting.`,
+    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing with jitter off. Material gap remains ${Number(gapPercent.toFixed(2))}% of spacing; its physical size scales with spacing. Output size, border, maximum hole size, inversion and V-bit settings were kept. Minimum hole size is always zero.${limited ? ' Your maximum hole size or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone and check the physical material gap before exporting.`,
   };
 }
