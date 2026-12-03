@@ -615,6 +615,12 @@ export default function HalftonePage() {
               <span className="text-[12.5px] text-[#00b9b3]">Halftone Generator</span>
               <span className="text-[10.5px] text-[#5f6c78]">Current tool</span>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a data-testid="link-vector-pattern" href="/vector-pattern/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-[12.5px]">Vector Pattern Tool</span>
+                <span className="text-[10.5px] text-[#5f6c78]">Draw, repeat and trim stroke paths</span>
+              </a>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="ml-auto flex items-center gap-2">

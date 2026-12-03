@@ -1,0 +1,222 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, Hand, Hexagon, HelpCircle, Info, Maximize, Minus, MousePointer2,
+  PenTool, Plus, Redo2, Sparkles, Spline, Square, Star, Triangle, Undo2,
+} from 'lucide-react';
+import { toUnit, type XY } from '@/lib/model';
+import type { Tool } from '@/lib/editor';
+import { cn } from '@/lib/utils';
+import { useEditor } from '@/hooks/use-editor';
+import { Workspace, type GridState, type ViewState } from '@/components/workspace';
+import { CropPanel, DocumentPanel, EffectPanel, LayersPanel, ObjectPanel } from '@/components/panels';
+import { HelpDialog } from '@/components/help-dialog';
+import { Btn, Segmented, Wordmark } from '@/components/ui-kit';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
+  { id: 'select', label: 'Select', key: 'V', icon: <MousePointer2 className="h-4 w-4" /> },
+  { id: 'node', label: 'Node', key: 'A', icon: <Spline className="h-4 w-4" /> },
+  { id: 'pen', label: 'Pen', key: 'P', icon: <PenTool className="h-4 w-4" /> },
+  { id: 'rectangle', label: 'Rectangle', key: 'R', icon: <Square className="h-4 w-4" /> },
+  { id: 'ellipse', label: 'Ellipse', key: 'E', icon: <Circle className="h-4 w-4" /> },
+  { id: 'triangle', label: 'Triangle', key: 'T', icon: <Triangle className="h-4 w-4" /> },
+  { id: 'polygon', label: 'Polygon', key: 'G', icon: <Hexagon className="h-4 w-4" /> },
+  { id: 'star', label: 'Star', key: 'S', icon: <Star className="h-4 w-4" /> },
+  { id: 'hand', label: 'Pan', key: 'H', icon: <Hand className="h-4 w-4" /> },
+];
+
+export default function EditorPage() {
+  const ed = useEditor();
+  const [tool, setTool] = useState<Tool>('select');
+  const [view, setView] = useState<ViewState>({ s: 10, ox: 40, oy: 40 });
+  const [grid, setGrid] = useState<GridState>({ size: 1, show: true, snap: false });
+  const [fitKey, setFitKey] = useState(0);
+  const [help, setHelp] = useState(false);
+  const [cursor, setCursor] = useState<XY | null>(null);
+  const wsRef = useRef<HTMLDivElement>(null);
+  const unit = ed.doc.unit;
+  const empty = ed.doc.objects.length === 0 && !ed.draft;
+
+  const zoomBy = useCallback((k: number) => {
+    const el = wsRef.current;
+    const w = el?.clientWidth ?? 800, h = el?.clientHeight ?? 600;
+    setView((v) => {
+      const s = Math.max(0.05, Math.min(4000, v.s * k));
+      return { s, ox: w / 2 - ((w / 2 - v.ox) / v.s) * s, oy: h / 2 - ((h / 2 - v.oy) / v.s) * s };
+    });
+  }, []);
+
+  /* keyboard */
+  const edRef = useRef(ed);
+  edRef.current = ed;
+  const gridRef = useRef(grid);
+  gridRef.current = grid;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const E = edRef.current;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) E.redo(); else E.undo(); return; }
+      if (mod && k === 'y') { e.preventDefault(); E.redo(); return; }
+      if (mod && k === 'd') { e.preventDefault(); E.actions.duplicate(gridRef.current.size || 1); return; }
+      if (mod && k === 'g') { e.preventDefault(); if (e.shiftKey) E.actions.ungroup(); else E.actions.group(); return; }
+      if (mod && k === 's') { e.preventDefault(); E.actions.exportSvg(); return; }
+      if (mod) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); E.actions.remove(); return; }
+      if (e.key === 'Escape' && tool !== 'pen') { E.setSelection([]); return; }
+      if (e.key.startsWith('Arrow') && E.roots.length) {
+        e.preventDefault();
+        const st = (gridRef.current.snap ? gridRef.current.size : 0.1) * (e.shiftKey ? 10 : 1);
+        const dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0;
+        const dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+        E.actions.transform({ translateX: dx, translateY: dy });
+        return;
+      }
+      if (k === 'f') { setFitKey((n) => n + 1); return; }
+      if (k === '=' || k === '+') { zoomBy(1.25); return; }
+      if (k === '-') { zoomBy(0.8); return; }
+      if (k === '?') { setHelp(true); return; }
+      const found = TOOLS.find((x) => x.key.toLowerCase() === k);
+      if (found) setTool(found.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tool, zoomBy]);
+
+  const st = ed.status;
+  const fmt = (mm: number) => toUnit(mm, unit).toFixed(unit === 'in' ? 3 : unit === 'px' ? 1 : 2);
+
+  return (
+    <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col bg-[#0b1118] text-[#e3e9ee]">
+      <header className="min-h-14 sm:h-14 shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4 px-3 sm:px-4 py-2 sm:py-0 border-b border-[#262c35] bg-[#101317]">
+        <Wordmark />
+        <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button data-testid="button-tools" aria-label="Choose Only CNCs tool" className="flex items-center gap-1.5 h-8 px-1 md:px-2.5 text-[12px] text-[#c4ced7] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors">
+              <span className="text-[#5f6c78]">Tools</span><span className="hidden md:inline"> / Vector Pattern Tool</span><ChevronDown className="h-3.5 w-3.5 text-[#5f6c78]" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64 rounded-[3px] border-[#262c35] bg-[#101317]">
+            <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.14em] text-[#5f6c78]">Only CNCs tools</DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <a data-testid="link-halftone" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-[12.5px]">Halftone Generator</span>
+                <span className="text-[10.5px] text-[#5f6c78]">Image to V-bit hole pattern</span>
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-[#262c35]" />
+            <DropdownMenuItem data-testid="link-vector-pattern" className="flex flex-col items-start gap-0.5">
+              <span className="text-[12.5px] text-[#00b9b3]">Vector Pattern Tool</span>
+              <span className="text-[10.5px] text-[#5f6c78]">Current tool</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="ml-auto w-full sm:w-auto flex justify-end items-center gap-1.5 sm:gap-2">
+          <div className="flex">
+            <button data-testid="button-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!ed.hist.past.length} onClick={ed.undo} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-l-[2px] text-[#8b98a5] hover:text-[#00b9b3] disabled:opacity-30"><Undo2 className="h-4 w-4" /></button>
+            <button data-testid="button-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!ed.hist.future.length} onClick={ed.redo} className="h-8 w-8 grid place-items-center border border-l-0 border-[#262c35] rounded-r-[2px] text-[#8b98a5] hover:text-[#00b9b3] disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
+          </div>
+          <Segmented testId="toggle-unit" size="sm" value={unit} onChange={(u) => ed.actions.setDoc({ unit: u })} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }, { value: 'px', label: 'px' }]} />
+          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="Help">
+            <HelpCircle className="h-4 w-4" />
+          </button>
+          <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace (undoable)" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#8b98a5] hover:text-[#e3e9ee] disabled:opacity-30">
+            <FilePlus2 className="h-3.5 w-3.5" /> New
+          </button>
+          <Btn testId="button-export" title="Export SVG" tone="solid" disabled={!ed.doc.objects.length} onClick={ed.actions.exportSvg}><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Export SVG</span></Btn>
+        </div>
+      </header>
+
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+        {/* tool rail */}
+        <nav aria-label="Tools" className="shrink-0 flex lg:flex-col gap-1 p-1.5 overflow-x-auto thin-scroll border-b lg:border-b-0 lg:border-r border-[#262c35] bg-[#101317]">
+          {TOOLS.map((t, i) => (
+            <div key={t.id} className="contents">
+              {(i === 3 || i === 8) && <span className="shrink-0 w-px h-8 lg:h-px lg:w-8 bg-[#262c35] mx-0.5 lg:my-1 self-center" />}
+              <button
+                type="button"
+                data-testid={`tool-${t.id}`}
+                aria-label={`${t.label} (${t.key})`}
+                aria-pressed={tool === t.id}
+                title={`${t.label} (${t.key})`}
+                onClick={() => setTool(t.id)}
+                className={cn('relative h-9 w-9 shrink-0 grid place-items-center rounded-[2px] border transition-colors',
+                  tool === t.id ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f]' : 'border-transparent text-[#8b98a5] hover:text-[#e3e9ee] hover:border-[#262c35]')}
+              >
+                {t.icon}
+                <span className={cn('absolute bottom-[1px] right-[3px] font-mono text-[8px]', tool === t.id ? 'text-[#04201f]/70' : 'text-[#4b5662]')}>{t.key}</span>
+              </button>
+            </div>
+          ))}
+        </nav>
+
+        {/* workspace */}
+        <main className="relative flex-none lg:flex-1 min-w-0 min-h-[420px] lg:min-h-0 flex flex-col h-[62dvh] lg:h-auto">
+          <div ref={wsRef} className="relative flex-1 min-h-0">
+            <Workspace ed={ed} tool={tool} view={view} setView={setView} grid={grid} fitKey={fitKey} onCursor={setCursor} />
+            {empty && tool === 'select' && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} />}
+            <div className="absolute right-3 bottom-3 flex items-center border border-[#262c35] bg-[#101317]/95 rounded-[2px]">
+              <button data-testid="button-zoom-out" aria-label="Zoom out" onClick={() => zoomBy(0.8)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Minus className="h-3.5 w-3.5" /></button>
+              <span data-testid="text-zoom" className="w-14 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round((view.s / (96 / 25.4)) * 100)}%</span>
+              <button data-testid="button-zoom-in" aria-label="Zoom in" onClick={() => zoomBy(1.25)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Plus className="h-3.5 w-3.5" /></button>
+              <button data-testid="button-fit" aria-label="Fit work area" onClick={() => setFitKey((n) => n + 1)} className="h-8 w-8 grid place-items-center border-l border-[#262c35] text-[#8b98a5] hover:text-[#00b9b3]"><Maximize className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+          <footer className="h-8 shrink-0 flex items-center gap-3 px-3 border-t border-[#262c35] bg-[#101317] text-[11px]">
+            <span key={st.at} data-testid="status-message" role="status" className={cn('panel-in flex min-w-0 items-center gap-1.5 truncate',
+              st.tone === 'ok' && 'text-[#00d2ca]', st.tone === 'err' && 'text-[#ef6a5e]', st.tone === 'warn' && 'text-[#f0b04a]', st.tone === 'info' && 'text-[#8b98a5]')}>
+              {st.tone === 'ok' ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : st.tone === 'info' ? <Info className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{st.text}</span>
+            </span>
+            <span className="ml-auto hidden sm:inline font-mono text-[10.5px] text-[#5f6c78] tabular-nums" data-testid="text-cursor">
+              {cursor ? `x ${fmt(cursor.x)}  y ${fmt(cursor.y)} ${unit}` : `${fmt(ed.doc.width)} × ${fmt(ed.doc.height)} ${unit}`}
+            </span>
+          </footer>
+        </main>
+
+        {/* inspector */}
+        <aside className="lg:w-[340px] shrink-0 lg:overflow-y-auto thin-scroll bg-[#101317] border-t lg:border-t-0 lg:border-l border-[#262c35] p-3 space-y-3">
+          <LayersPanel ed={ed} />
+          <ObjectPanel ed={ed} />
+          <EffectPanel ed={ed} />
+          <CropPanel ed={ed} />
+          <DocumentPanel ed={ed} grid={grid} setGrid={setGrid} />
+          <p className="px-1 text-[10.5px] leading-snug text-[#5f6c78]" data-testid="text-memory-note">Work is kept in browser memory only. Export SVG before closing the tab.</p>
+        </aside>
+      </div>
+      <HelpDialog open={help} onOpenChange={setHelp} />
+    </div>
+  );
+}
+
+function Onboarding({ onExample, onDraw, onHelp }: { onExample: () => void; onDraw: () => void; onHelp: () => void }) {
+  const steps = ['Draw', 'Repeat', 'Expand', 'Crop', 'Export'];
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center px-3">
+      <div data-testid="panel-onboarding" className="panel-in pointer-events-auto w-full max-w-[460px] border border-[#262c35] bg-[#101317]/97 rounded-[3px] shadow-[0_18px_40px_-18px_rgba(0,0,0,.8)]">
+        <div className="px-4 pt-3.5 pb-3">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#00b9b3]">Empty workspace</div>
+          <h2 className="mt-1 text-[15px] font-semibold text-[#f1f5f8]">Build a coin pattern from one shape.</h2>
+          <ol className="mt-3 flex items-center gap-1 font-mono text-[10.5px] text-[#7d8b9a]">
+            {steps.map((s, i) => (
+              <li key={s} className="flex items-center gap-1">
+                <span className="text-[#00b9b3]">{String(i + 1).padStart(2, '0')}</span> {s}
+                {i < steps.length - 1 && <span className="text-[#323a45] px-0.5">/</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-[#262c35] px-4 py-3">
+          <Btn testId="button-start-drawing" tone="solid" onClick={onDraw}><Star className="h-3.5 w-3.5" /> Draw a star</Btn>
+          <Btn testId="button-load-example" tone="teal" onClick={onExample}><Sparkles className="h-3.5 w-3.5" /> Load example</Btn>
+          <Btn testId="button-onboarding-help" onClick={onHelp}>How it works</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}

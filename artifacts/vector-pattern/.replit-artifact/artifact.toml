@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/vector-pattern/"
+title = "Only CNCs · Vector Pattern Tool"
+description = "Browser-only precision vector drawing, cumulative patterns, circle trimming and true-scale stroke-only SVG for CAM preparation."
+version = "1.0.0"
+id = "artifacts/vector-pattern"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/vector-pattern/" ]
+localPort = 19929
+
+[services.development]
+run = "pnpm --filter @workspace/vector-pattern run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/vector-pattern", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/vector-pattern/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19929"
+BASE_PATH = "/vector-pattern/"
