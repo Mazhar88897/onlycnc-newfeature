@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recommendFromImage } from '../src/lib/recommend.ts';
-import { DEFAULT_SETTINGS, MAX_HOLE_DIAMETER_MM, clampMaxHoleDiameter, generatePattern, createSvg } from '../src/lib/halftone.ts';
+import { DEFAULT_SETTINGS, MAX_HOLE_DIAMETER_MM, clampMaxHoleDiameter, generatePattern, createSvg, plungeDepth } from '../src/lib/halftone.ts';
 import { gapPercentage } from '../src/lib/spacing.ts';
 
 function image(width: number, height: number, value: (x: number, y: number) => number): ImageData {
@@ -106,4 +106,61 @@ test('rejects constraints that leave no usable field', () => {
   assert.throws(() => recommendFromImage(image(10, 10, () => 100), {
     ...DEFAULT_SETTINGS, width: 10, height: 10, border: true, borderThickness: 4, borderGap: 2,
   }), /valid output dimensions/);
+});
+
+test('opt-in recommendation chooses diameter independently of the previous hole size', () => {
+  const source = image(200, 160, (x, y) => Math.round(128 + 110 * Math.sin(x / 6) * Math.cos(y / 5)));
+  const small = recommendFromImage(source, { ...DEFAULT_SETTINGS, maxDiameter: 0.2 }, { adjustMaxDiameter: true });
+  const large = recommendFromImage(source, { ...DEFAULT_SETTINGS, maxDiameter: 20 }, { adjustMaxDiameter: true });
+  assert.deepEqual(small.settings, large.settings);
+  assert.notEqual(small.settings.maxDiameter, 0.2);
+  assert.ok(small.settings.maxDiameter > 0 && small.settings.maxDiameter <= 25);
+  assert.ok(small.settings.maxDiameter <= small.settings.pitch - small.settings.gap + 1e-9);
+  assert.match(small.explanation, /Maximum hole size was chosen/);
+  assert.match(small.explanation, /plunge depth/);
+  // The existing recommendation remains explicitly size-preserving.
+  assert.equal(recommendFromImage(source, { ...DEFAULT_SETTINGS, maxDiameter: 20 }).settings.maxDiameter, 20);
+});
+
+test('automatic diameter preserves output, border, bit, stock and gap percentage', () => {
+  const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, border: true, borderThickness: 2, borderGap: 3, cornerRadius: 6, angle: 60, stockThickness: 6, invert: true };
+  const before = { ...current };
+  const { settings } = recommendFromImage(image(200, 160, x => x * 255 / 199), current, { adjustMaxDiameter: true });
+  for (const key of ['width', 'height', 'border', 'borderThickness', 'borderGap', 'cornerRadius', 'angle', 'stockThickness', 'invert'] as const) {
+    assert.equal(settings[key], current[key], key);
+  }
+  assert.ok(Math.abs(gapPercentage(settings) - gapPercentage(current)) < 1e-10);
+  assert.deepEqual(current, before);
+});
+
+test('automatic hole size observes both the 25 mm cap and configured stock depth', () => {
+  const source = image(100, 100, () => 0);
+  const capped = recommendFromImage(source, { ...DEFAULT_SETTINGS, width: 10000, height: 8000 }, { adjustMaxDiameter: true });
+  assert.equal(capped.settings.maxDiameter, 25);
+  const thin = { ...DEFAULT_SETTINGS, angle: 60, stockThickness: 0.25 };
+  const { settings, explanation } = recommendFromImage(source, thin, { adjustMaxDiameter: true });
+  assert.ok(plungeDepth(settings.maxDiameter, thin.angle) <= thin.stockThickness);
+  assert.match(explanation, /reduced to stay within the entered stock thickness/);
+  const result = generatePattern(source, settings);
+  assert.equal(result.error, undefined);
+  assert.ok(result.maxDepth <= thin.stockThickness);
+  assert.match(createSvg(result, settings, 'in'), /width="[^"]+in"/);
+});
+
+test('automatic spacing responds to image detail and respects the candidate budget', () => {
+  const simple = image(200, 200, () => 128);
+  const detailed = image(200, 200, (x, y) => Math.round(128 + 120 * Math.sin(x / 2) * Math.cos(y / 2)));
+  const options = { adjustMaxDiameter: true };
+  const plain = recommendFromImage(simple, DEFAULT_SETTINGS, options).settings;
+  const detail = recommendFromImage(detailed, DEFAULT_SETTINGS, options).settings;
+  assert.ok(detail.pitch < plain.pitch);
+  assert.ok(detail.maxDiameter < plain.maxDiameter);
+  const sites = Math.ceil(detail.width / detail.pitch) * Math.ceil(detail.height / (detail.pitch * Math.sqrt(3) / 2));
+  assert.ok(sites <= 18000);
+});
+
+test('automatic diameter rejects unusable depth limits rather than silently exceeding them', () => {
+  const source = image(20, 20, () => 128);
+  assert.throws(() => recommendFromImage(source, { ...DEFAULT_SETTINGS, stockThickness: 0.00001 }, { adjustMaxDiameter: true }), /no usable hole size/);
+  assert.throws(() => recommendFromImage(source, { ...DEFAULT_SETTINGS, angle: 180 }, { adjustMaxDiameter: true }), /valid V-bit angle/);
 });

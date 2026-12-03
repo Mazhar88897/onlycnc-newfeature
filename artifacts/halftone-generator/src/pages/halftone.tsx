@@ -262,6 +262,7 @@ export default function HalftonePage() {
   const [recommendationInfoOpen, setRecommendationInfoOpen] = useState(false);
   const [recommendError, setRecommendError] = useState<string | null>(null);
   const [recommending, setRecommending] = useState(false);
+  const [recommendationMode, setRecommendationMode] = useState<'fixed' | 'auto' | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -423,9 +424,10 @@ export default function HalftonePage() {
   }, [computed, view, previewInverted, dispW, dispH, image]);
 
   /* --- actions --- */
-  const recommend = async () => {
+  const recommend = async (adjustMaxDiameter = false) => {
     if (!image || invalid || recommending) return;
     setRecommending(true);
+    setRecommendationMode(adjustMaxDiameter ? 'auto' : 'fixed');
     setRecommendError(null);
     // Yield a frame so the busy state paints before bounded browser analysis.
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -434,7 +436,7 @@ export default function HalftonePage() {
       const original = processImage(image, {
         ...settings, brightness: 0, contrast: 0, gamma: 1, blur: 0, invert: false,
       });
-      const next = recommendFromImage(original, settings);
+      const next = recommendFromImage(original, settings, { adjustMaxDiameter });
       setRecommendationInfoOpen(false);
       setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation });
       setSettings(next.settings);
@@ -443,6 +445,7 @@ export default function HalftonePage() {
       setRecommendError(error instanceof Error ? error.message : 'Could not analyse this image.');
     } finally {
       setRecommending(false);
+      setRecommendationMode(null);
     }
   };
 
@@ -507,16 +510,30 @@ export default function HalftonePage() {
       <button
         type="button"
         data-testid="button-recommend-all"
-        onClick={recommend}
+        onClick={() => recommend()}
         disabled={!image || !!invalid || recommending}
-        aria-busy={recommending}
+        aria-busy={recommendationMode === 'fixed'}
         className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
       >
         <WandSparkles className="h-3.5 w-3.5 shrink-0" />
-        {recommending ? 'Analysing image…' : 'Recommended Settings'}
+        {recommendationMode === 'fixed' ? 'Analysing image…' : 'Recommended Settings'}
       </button>
       <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
         Adjusts image tones and smoothing, plus halftone spacing and layout. Keeps your gap percentage, output size, border, maximum hole size and V-bit settings.
+      </p>
+      <button
+        type="button"
+        data-testid="button-recommend-hole-size"
+        onClick={() => recommend(true)}
+        disabled={!image || !!invalid || recommending}
+        aria-busy={recommendationMode === 'auto'}
+        className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <WandSparkles className="h-3.5 w-3.5 shrink-0" />
+        {recommendationMode === 'auto' ? 'Analysing image…' : 'Recommended Settings + Hole Size'}
+      </button>
+      <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
+        Experimental: also chooses maximum hole size for the image detail. Respects entered stock thickness; check plunge depth before machining.
       </p>
       {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
       {recommendation && (
