@@ -164,3 +164,70 @@ test('automatic diameter rejects unusable depth limits rather than silently exce
   assert.throws(() => recommendFromImage(source, { ...DEFAULT_SETTINGS, stockThickness: 0.00001 }, { adjustMaxDiameter: true }), /no usable hole size/);
   assert.throws(() => recommendFromImage(source, { ...DEFAULT_SETTINGS, angle: 180 }, { adjustMaxDiameter: true }), /valid V-bit angle/);
 });
+
+test('full-auto replaces the previous gap, spacing and maximum diameter independently', () => {
+  const source = image(160, 160, x => x * 255 / 159);
+  const a = { ...DEFAULT_SETTINGS, pitch: 2, gap: 0.1, maxDiameter: 0.2 };
+  const b = { ...DEFAULT_SETTINGS, pitch: 20, gap: 15, maxDiameter: 20 };
+  const before = { ...b };
+  const options = { adjustMaterialGap: true };
+  const first = recommendFromImage(source, a, options);
+  const second = recommendFromImage(source, b, options);
+  assert.deepEqual(first.settings, second.settings);
+  assert.notEqual(second.settings.pitch, b.pitch);
+  assert.notEqual(second.settings.maxDiameter, b.maxDiameter);
+  assert.notEqual(gapPercentage(second.settings), gapPercentage(b));
+  assert.deepEqual(b, before);
+  assert.match(second.explanation, /replaces your previous gap percentage/);
+  assert.match(second.explanation, /does not assess material strength/);
+});
+
+test('full-auto varies the gap with tone demand, within a nonzero 5 to 25 percent range', () => {
+  const options = { adjustMaterialGap: true };
+  const dark = recommendFromImage(image(40, 40, () => 0), DEFAULT_SETTINGS, options).settings;
+  const mid = recommendFromImage(image(40, 40, () => 128), DEFAULT_SETTINGS, options).settings;
+  const light = recommendFromImage(image(40, 40, () => 255), DEFAULT_SETTINGS, options).settings;
+  assert.ok(gapPercentage(dark) < gapPercentage(mid));
+  assert.ok(gapPercentage(mid) < gapPercentage(light));
+  for (const s of [dark, mid, light]) {
+    assert.ok(gapPercentage(s) >= 5 - 1e-9 && gapPercentage(s) <= 25 + 1e-9);
+    assert.ok(s.gap > 0);
+    for (const value of Object.values(s)) if (typeof value === 'number') assert.ok(Number.isFinite(value));
+  }
+});
+
+test('full-auto retains coverage for small subjects on otherwise white backgrounds', () => {
+  const options = { adjustMaterialGap: true };
+  const white = recommendFromImage(image(40, 40, () => 255), DEFAULT_SETTINGS, options).settings;
+  const smallSubject = recommendFromImage(image(40, 40, (x, y) => x < 5 && y < 5 ? 0 : 255), DEFAULT_SETTINGS, options).settings;
+  assert.ok(gapPercentage(smallSubject) < gapPercentage(white));
+});
+
+test('full-auto preserves physical setup, caps depth and exports nonoverlapping holes', () => {
+  const current = { ...DEFAULT_SETTINGS, width: 64, height: 64, pitch: 4, gap: 3, angle: 60, stockThickness: 0.4, border: true, borderThickness: 2, borderGap: 2, cornerRadius: 3, invert: true };
+  const source = image(16, 16, () => 128);
+  const { settings } = recommendFromImage(source, current, { adjustMaterialGap: true });
+  for (const key of ['width', 'height', 'angle', 'stockThickness', 'border', 'borderThickness', 'borderGap', 'cornerRadius', 'invert'] as const) {
+    assert.equal(settings[key], current[key], key);
+  }
+  assert.ok(settings.maxDiameter <= MAX_HOLE_DIAMETER_MM);
+  assert.ok(plungeDepth(settings.maxDiameter, settings.angle) <= current.stockThickness);
+  const result = generatePattern(source, settings);
+  assert.equal(result.error, undefined);
+  assert.ok(result.holes.length > 0);
+  for (let i = 0; i < result.holes.length; i++) {
+    for (let j = i + 1; j < result.holes.length; j++) {
+      const a = result.holes[i]!, b = result.holes[j]!;
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) - (a.diameter + b.diameter) / 2 >= settings.gap - 1e-9);
+    }
+  }
+  assert.match(createSvg(result, settings, 'mm'), /width="64mm"/);
+});
+
+test('only full-auto changes the selected material-gap percentage', () => {
+  const source = image(80, 80, () => 128);
+  const current = { ...DEFAULT_SETTINGS, gap: 1.2 };
+  assert.ok(Math.abs(gapPercentage(recommendFromImage(source, current).settings) - 30) < 1e-9);
+  assert.ok(Math.abs(gapPercentage(recommendFromImage(source, current, { adjustMaxDiameter: true }).settings) - 30) < 1e-9);
+  assert.ok(gapPercentage(recommendFromImage(source, current, { adjustMaterialGap: true }).settings) < 30);
+});

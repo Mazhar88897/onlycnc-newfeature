@@ -262,7 +262,7 @@ export default function HalftonePage() {
   const [recommendationInfoOpen, setRecommendationInfoOpen] = useState(false);
   const [recommendError, setRecommendError] = useState<string | null>(null);
   const [recommending, setRecommending] = useState(false);
-  const [recommendationMode, setRecommendationMode] = useState<'fixed' | 'auto' | null>(null);
+  const [recommendationMode, setRecommendationMode] = useState<'fixed' | 'auto' | 'full' | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -424,10 +424,10 @@ export default function HalftonePage() {
   }, [computed, view, previewInverted, dispW, dispH, image]);
 
   /* --- actions --- */
-  const recommend = async (adjustMaxDiameter = false) => {
+  const recommend = async (adjustMaxDiameter = false, adjustMaterialGap = false) => {
     if (!image || invalid || recommending) return;
     setRecommending(true);
-    setRecommendationMode(adjustMaxDiameter ? 'auto' : 'fixed');
+    setRecommendationMode(adjustMaterialGap ? 'full' : adjustMaxDiameter ? 'auto' : 'fixed');
     setRecommendError(null);
     // Yield a frame so the busy state paints before bounded browser analysis.
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -436,7 +436,7 @@ export default function HalftonePage() {
       const original = processImage(image, {
         ...settings, brightness: 0, contrast: 0, gamma: 1, blur: 0, invert: false,
       });
-      const next = recommendFromImage(original, settings, { adjustMaxDiameter });
+      const next = recommendFromImage(original, settings, { adjustMaxDiameter, adjustMaterialGap });
       setRecommendationInfoOpen(false);
       setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation });
       setSettings(next.settings);
@@ -534,6 +534,20 @@ export default function HalftonePage() {
       </button>
       <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
         Experimental: also chooses maximum hole size for the image detail. Respects entered stock thickness; check plunge depth before machining.
+      </p>
+      <button
+        type="button"
+        data-testid="button-recommend-full-auto"
+        onClick={() => recommend(true, true)}
+        disabled={!image || !!invalid || recommending}
+        aria-busy={recommendationMode === 'full'}
+        className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <WandSparkles className="h-3.5 w-3.5 shrink-0" />
+        {recommendationMode === 'full' ? 'Analysing image…' : 'Recommended Settings · Full Auto'}
+      </button>
+      <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
+        Experimental: chooses image settings, max hole, dot spacing and material gap. Keeps output size and V-bit settings; check the physical gap and plunge depth.
       </p>
       {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
       {recommendation && (

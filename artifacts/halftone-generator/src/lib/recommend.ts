@@ -10,15 +10,17 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 
 /**
  * Fit perceived black-dot coverage to the ORIGINAL grayscale image, not the
- * user's currently adjusted image. The selected gap percentage is preserved.
+ * user's currently adjusted image. The selected gap percentage is preserved
+ * unless the caller explicitly requests the full-auto experimental mode.
  * This is a bounded local heuristic, not a guarantee of photographic fidelity.
  */
 export function recommendFromImage(
   image: ImageData,
   current: Settings,
-  options: { adjustMaxDiameter?: boolean } = {},
+  options: { adjustMaxDiameter?: boolean; adjustMaterialGap?: boolean } = {},
 ): Recommendation {
-  const adjustMaxDiameter = options.adjustMaxDiameter === true;
+  const adjustMaterialGap = options.adjustMaterialGap === true;
+  const adjustMaxDiameter = adjustMaterialGap || options.adjustMaxDiameter === true;
   const inset = current.border ? current.borderThickness + current.borderGap : 0;
   const width = current.width - 2 * inset;
   const height = current.height - 2 * inset;
@@ -28,9 +30,8 @@ export function recommendFromImage(
     throw new Error('Set valid output dimensions, border, maximum hole size (up to 25 mm) and minimum gap before recommending settings.');
   }
   if (image.width < 1 || image.height < 1) throw new Error('Load an image first.');
-  const gapPercent = gapPercentage(current);
-  if (gapPercent >= 100) throw new Error('Reduce Material Gap below 100% to leave room for holes.');
-  const gapRatio = gapPercent / 100;
+  let gapPercent = gapPercentage(current);
+  if (gapPercent >= 100 && !adjustMaterialGap) throw new Error('Reduce Material Gap below 100% to leave room for holes.');
   const histogram = new Float64Array(256);
   let gradient = 0, laplacian = 0, samples = 0;
   const at = (x: number, y: number) => image.data[(y * image.width + x) * 4]! / 255;
@@ -46,6 +47,32 @@ export function recommendFromImage(
     }
   }
   const total = image.width * image.height;
+  if (adjustMaterialGap) {
+    // Ask for enough circular coverage to reproduce darker image tones. Ignore
+    // empty white space by also using a darkness-weighted mean, so a small
+    // subject on a mostly removed background still receives adequate coverage.
+    let cumulative = 0, percentileDarkness = 0, darkWeight = 0, darkSquaredWeight = 0;
+    let percentileFound = false;
+    for (let step = 0; step < 256; step++) {
+      const weight = histogram[current.invert ? step : 255 - step]!;
+      const darkness = step / 255;
+      cumulative += weight;
+      if (!percentileFound && cumulative >= total * 0.9) {
+        percentileDarkness = darkness;
+        percentileFound = true;
+      }
+      darkWeight += weight * darkness;
+      darkSquaredWeight += weight * darkness ** 2;
+    }
+    const demand = Math.max(percentileDarkness, darkWeight > 0 ? darkSquaredWeight / darkWeight : 0);
+    const hexCoverage = Math.PI / (2 * Math.sqrt(3));
+    // Choose the widest gap that meets the tone demand plus a little headroom.
+    // The 5–25% search range avoids touching holes, but is NOT a material
+    // strength calculation: users must still check the resulting physical web.
+    const desiredRatio = clamp(1 - Math.sqrt(clamp(demand + 0.04, 0, 1) / hexCoverage), 0.05, 0.25);
+    gapPercent = Math.round(desiredRatio * 200) / 2;
+  }
+  const gapRatio = gapPercent / 100;
   const roughness = samples ? laplacian / samples : 0;
   const edgeStrength = samples ? gradient / samples : 0;
   // The opt-in mode chooses a useful dot density from source detail instead of
@@ -63,7 +90,7 @@ export function recommendFromImage(
   while (count() > 18_000) pitch *= 1.02;
   pitch = Math.ceil(pitch * 1000) / 1000;
   if (!Number.isFinite(pitch) || pitch <= 0) throw new Error('Set a valid dot spacing before recommending image settings.');
-  const spacing = withPitch(current, pitch);
+  const spacing = adjustMaterialGap ? { ...current, pitch, gap: pitch * gapRatio } : withPitch(current, pitch);
   let maxDiameter = current.maxDiameter;
   let stockLimited = false;
   if (adjustMaxDiameter) {
@@ -125,10 +152,13 @@ export function recommendFromImage(
   };
   const limited = coverage * maxDarkness < 0.45;
   const diameterExplanation = adjustMaxDiameter
-    ? ` Maximum hole size was chosen as ${Number(maxDiameter.toFixed(3))} mm to use the available spacing while preserving the material gap and 25 mm cap.${stockLimited ? ' It was reduced to stay within the entered stock thickness.' : ''} Output size, border, inversion and V-bit settings were kept. Hole-size changes also change plunge depth; check the depth, material and tool before machining.`
+    ? ` Maximum hole size was chosen as ${Number(maxDiameter.toFixed(3))} mm to use the available spacing while respecting the selected material gap and 25 mm cap.${stockLimited ? ' It was reduced to stay within the entered stock thickness.' : ''} Output size, border, inversion and V-bit settings were kept. Hole-size changes also change plunge depth; check the depth, material and tool before machining.`
     : ' Output size, border, maximum hole size, inversion and V-bit settings were kept.';
+  const gapExplanation = adjustMaterialGap
+    ? ` Material gap was chosen as ${Number(gapPercent.toFixed(2))}% of spacing (${Number(spacing.gap.toFixed(4))} mm), using the image tones to balance coverage and a nonzero bridge. This replaces your previous gap percentage. It does not assess material strength; check that the physical gap suits your stock.`
+    : ` Material gap remains ${Number(gapPercent.toFixed(2))}% of spacing; its physical size scales with spacing.`;
   return {
     settings,
-    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing with jitter off.${adjustMaxDiameter ? ' Spacing was selected from source resolution and edge detail, independently of the previous maximum hole size.' : ''} Material gap remains ${Number(gapPercent.toFixed(2))}% of spacing; its physical size scales with spacing.${diameterExplanation} Minimum hole size is always zero.${limited ? ' Hole-size or material-gap limits restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone and check the physical material gap before exporting.`,
+    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing with jitter off.${adjustMaxDiameter ? ' Spacing was selected from source resolution and edge detail, independently of the previous maximum hole size.' : ''}${gapExplanation}${diameterExplanation} Minimum hole size is always zero.${limited ? ' Hole-size or material-gap limits restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone and check the physical material gap before exporting.`,
   };
 }
