@@ -1,11 +1,9 @@
-import type { Settings } from './halftone';
+import { MAX_HOLE_DIAMETER_MM, type Settings } from './halftone.ts';
 
 export interface Recommendation {
   settings: Settings;
   explanation: string;
 }
-
-export type RecommendationMode = 'image' | 'all';
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -14,17 +12,14 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
  * user's currently adjusted image. Machining constraints are never relaxed.
  * This is a bounded local heuristic, not a guarantee of photographic fidelity.
  */
-export function recommendFromImage(image: ImageData, current: Settings, mode: RecommendationMode = 'all'): Recommendation {
+export function recommendFromImage(image: ImageData, current: Settings): Recommendation {
   const inset = current.border ? current.borderThickness + current.borderGap : 0;
   const width = current.width - 2 * inset;
   const height = current.height - 2 * inset;
-  if (![width, height, current.maxDiameter, current.minDiameter, current.gap].every(Number.isFinite) ||
+  if (![width, height, current.maxDiameter, current.gap].every(Number.isFinite) ||
       width <= 0 || height <= 0 || current.maxDiameter <= 0 || current.gap < 0 ||
-      current.minDiameter < 0 || current.minDiameter > current.maxDiameter) {
-    throw new Error('Set valid output dimensions, border, hole limits and minimum gap before recommending settings.');
-  }
-  if (Math.min(width, height) < current.minDiameter) {
-    throw new Error('The minimum hole diameter is too large for the available image area.');
+      current.maxDiameter > MAX_HOLE_DIAMETER_MM) {
+    throw new Error('Set valid output dimensions, border, maximum hole size (up to 25 mm) and minimum gap before recommending settings.');
   }
   if (image.width < 1 || image.height < 1) throw new Error('Load an image first.');
   const histogram = new Float64Array(256);
@@ -53,14 +48,11 @@ export function recommendFromImage(image: ImageData, current: Settings, mode: Re
   const count = () => Math.ceil(width / pitch) * Math.ceil(height / (pitch * Math.sqrt(3) / 2));
   while (count() > 18_000) pitch *= 1.02;
   pitch = Math.ceil(pitch * 1000) / 1000;
-  if (mode === 'image') pitch = current.pitch;
   if (!Number.isFinite(pitch) || pitch <= 0) throw new Error('Set a valid dot spacing before recommending image settings.');
-  const layout = mode === 'all' ? 'hex' : current.layout;
-  const cellArea = pitch ** 2 * (layout === 'grid' ? 1 : Math.sqrt(3) / 2);
+  const cellArea = pitch ** 2 * Math.sqrt(3) / 2;
   const coverage = Math.PI * current.maxDiameter ** 2 / (4 * cellArea);
   const safeDiameter = Math.max(0, Math.min(current.maxDiameter, pitch - current.gap));
   const maxDarkness = (safeDiameter / current.maxDiameter) ** 2;
-  const threshold = (current.minDiameter / current.maxDiameter) ** 2;
   let best = { brightness: 0, contrast: 0, gamma: 1, score: Infinity };
   // Search a small, deterministic set. Score actual circle-area coverage, with
   // small regularisation to avoid unnecessary exposure changes and lost tones.
@@ -76,7 +68,7 @@ export function recommendFromImage(image: ImageData, current: Settings, mode: Re
           const darkness = current.invert ? adjusted : 1 - adjusted;
           const target = current.invert ? original : 1 - original;
           const retained = Math.min(darkness, maxDarkness);
-          const rendered = retained < threshold ? 0 : coverage * retained;
+          const rendered = coverage * retained;
           error += weight * (rendered - target) ** 2;
         }
         const score = error / total + 0.0005 * ((brightness / 30) ** 2 + (contrast / 60) ** 2 + (Math.log(gamma)) ** 2);
@@ -94,11 +86,13 @@ export function recommendFromImage(image: ImageData, current: Settings, mode: Re
     contrast: best.contrast,
     gamma: best.gamma,
     blur,
-    ...(mode === 'all' ? { pitch, layout: 'hex' as const, jitter: 0 } : {}),
+    pitch,
+    layout: 'hex',
+    jitter: 0,
   };
-  const limited = coverage * maxDarkness < 0.45 || current.minDiameter > current.maxDiameter * 0.4;
+  const limited = coverage * maxDarkness < 0.45;
   return {
     settings,
-    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}${mode === 'all' ? ', and regular hex spacing with jitter off' : ''}. ${mode === 'image' ? 'All halftone, output and V-bit settings were kept.' : 'Output size, border, hole limits, material gap, inversion and V-bit settings were kept.'}${limited ? ' Your hole limits or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone before exporting.`,
+    explanation: `Applied image-fitted brightness, contrast and gamma, ${blur ? 'gentle noise smoothing' : 'no blur to retain detail'}, and regular hex spacing with jitter off. Output size, border, maximum hole size, material gap, inversion and V-bit settings were kept. Minimum hole size is always zero.${limited ? ' Your maximum hole size or material gap restrict tonal detail; dark areas may look lighter than the original.' : ''} This is a recommended starting point, not a guaranteed best match; compare Source and Halftone before exporting.`,
   };
 }

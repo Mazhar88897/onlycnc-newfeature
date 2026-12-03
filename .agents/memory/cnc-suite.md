@@ -13,3 +13,9 @@ Automatic image recommendations must preserve physical output size and machining
 **Why:** Visual fidelity alone is not a safe reason to relax user-selected machining limits. Recommendations can improve tones and packing without silently increasing plunge depths or reducing material bridges.
 
 **How to apply:** Optimise image controls and spacing within existing constraints, disclose when limits restrict fidelity, and allow restoring the previous settings.
+
+Minimum hole size must always be zero; it is not a user-adjustable machining limit.
+
+**Why:** The user explicitly said “min hole should always be zero” and requested removing that option to simplify the tool.
+
+**How to apply:** Allow arbitrarily small positive holes from image tones and omit zero-size holes. Keep only the combined Recommended Settings action; the user removed the image-only action to avoid confusion.

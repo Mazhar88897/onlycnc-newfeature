@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
+  MAX_HOLE_DIAMETER_MM,
+  MIN_MAX_HOLE_DIAMETER_MM,
+  clampMaxHoleDiameter,
   createSvg,
   generatePattern,
   plungeDepth,
@@ -25,7 +28,7 @@ import {
   type Settings,
 } from '@/lib/halftone';
 import { createSampleImage } from '@/lib/sample';
-import { recommendFromImage, type RecommendationMode } from '@/lib/recommend';
+import { recommendFromImage } from '@/lib/recommend';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -59,8 +62,7 @@ const fmt = (mm: number, u: Unit) => (u === 'in' ? (mm / 25.4).toFixed(3) : mm.t
 function validate(s: Settings): string | null {
   if (!(s.width > 0) || !(s.height > 0)) return 'Width and height must be greater than zero.';
   if (!(s.pitch > 0)) return 'Pitch must be greater than zero.';
-  if (!(s.maxDiameter > 0)) return 'Max hole diameter must be greater than zero.';
-  if (s.minDiameter < 0 || s.minDiameter > s.maxDiameter) return 'Min diameter must be between 0 and max diameter.';
+  if (!(s.maxDiameter > 0) || s.maxDiameter > MAX_HOLE_DIAMETER_MM) return 'Max hole diameter must be greater than zero and no larger than 25 mm.';
   if (s.gap < 0) return 'Edge gap cannot be negative.';
   if (!(s.angle > 0 && s.angle < 180)) return 'V-bit angle must be between 0 and 180 degrees.';
   if (s.border && (s.borderThickness < 0 || s.borderGap < 0)) return 'Border values cannot be negative.';
@@ -84,10 +86,10 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
 }
 
 function NumField({
-  label, value, onCommit, suffix, step = 0.1, min, disabled, testId, digits = 3,
+  label, value, onCommit, suffix, step = 0.1, min, max, disabled, testId, digits = 3,
 }: {
   label: string; value: number; onCommit: (v: number) => void; suffix?: string; step?: number;
-  min?: number; disabled?: boolean; testId: string; digits?: number;
+  min?: number; max?: number; disabled?: boolean; testId: string; digits?: number;
 }) {
   const [text, setText] = useState(String(+value.toFixed(digits)));
   const focused = useRef(false);
@@ -105,6 +107,7 @@ function NumField({
           disabled={disabled}
           step={step}
           min={min}
+          max={max}
           value={text}
           onFocus={() => (focused.current = true)}
           onBlur={() => {
@@ -114,7 +117,11 @@ function NumField({
           onChange={(e) => {
             setText(e.target.value);
             const n = parseFloat(e.target.value);
-            if (Number.isFinite(n) && (min === undefined || n >= min)) onCommit(n);
+            if (Number.isFinite(n) && (min === undefined || n >= min)) {
+              const bounded = max === undefined ? n : Math.min(n, max);
+              if (bounded !== n) setText(String(+bounded.toFixed(digits)));
+              onCommit(bounded);
+            }
           }}
           className="w-full min-w-0 bg-transparent px-2 font-mono text-[12.5px] text-[#e3e9ee] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
@@ -245,8 +252,7 @@ export default function HalftonePage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [box, setBox] = useState({ w: 800, h: 600 });
-  const [recommendation, setRecommendation] = useState<{ previous: Settings; applied: Settings; explanation: string; mode: RecommendationMode } | null>(null);
-  const [recommendMode, setRecommendMode] = useState<RecommendationMode>('image');
+  const [recommendation, setRecommendation] = useState<{ previous: Settings; applied: Settings; explanation: string } | null>(null);
   const [recommendError, setRecommendError] = useState<string | null>(null);
   const [recommending, setRecommending] = useState(false);
 
@@ -398,10 +404,9 @@ export default function HalftonePage() {
   }, [computed, view, bg, dispW, dispH, image]);
 
   /* --- actions --- */
-  const recommend = async (mode: RecommendationMode) => {
+  const recommend = async () => {
     if (!image || invalid || recommending) return;
     setRecommending(true);
-    setRecommendMode(mode);
     setRecommendError(null);
     // Yield a frame so the busy state paints before bounded browser analysis.
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -410,8 +415,8 @@ export default function HalftonePage() {
       const original = processImage(image, {
         ...settings, brightness: 0, contrast: 0, gamma: 1, blur: 0, invert: false,
       });
-      const next = recommendFromImage(original, settings, mode);
-      setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation, mode });
+      const next = recommendFromImage(original, settings);
+      setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation });
       setSettings(next.settings);
       setView('halftone');
     } catch (error) {
@@ -477,27 +482,25 @@ export default function HalftonePage() {
   const stockWarn = settings.stockThickness > 0 && (result ? result.maxDepth : maxDepthPreview) > settings.stockThickness;
   const heavy = !!result && (result.holes.length > HEAVY_HOLES || result.candidateCount > HEAVY_HOLES);
 
-  const recommendationControl = (mode: RecommendationMode) => (
+  const recommendationControl = (
     <div className="space-y-2">
       <button
         type="button"
-        data-testid={mode === 'image' ? 'button-recommend' : 'button-recommend-all'}
-        onClick={() => recommend(mode)}
+        data-testid="button-recommend-all"
+        onClick={recommend}
         disabled={!image || !!invalid || recommending}
-        aria-busy={recommending && recommendMode === mode}
+        aria-busy={recommending}
         className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
       >
         <WandSparkles className="h-3.5 w-3.5 shrink-0" />
-        {recommending && recommendMode === mode ? 'Analysing image…' : mode === 'image' ? 'Recommended Image Settings' : 'Recommended Settings'}
+        {recommending ? 'Analysing image…' : 'Recommended Settings'}
       </button>
       <p className="text-[10.5px] leading-snug text-[#7d8b9a]">
-        {mode === 'image'
-          ? 'Adjusts brightness, contrast, gamma and smoothing only. Keeps all halftone settings.'
-          : 'Adjusts image tones and smoothing, plus halftone spacing and layout. Keeps your output size, border, hole limits, minimum gap and V-bit settings.'}
+        Adjusts image tones and smoothing, plus halftone spacing and layout. Keeps your output size, border, maximum hole size, minimum gap and V-bit settings.
       </p>
-      {recommendMode === mode && recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
-      {recommendation?.mode === mode && (
-        <div role="status" data-testid={`text-recommendation-${mode}`} className="space-y-2 border-l-2 border-[#00b9b3] pl-2 text-[11px] leading-relaxed text-[#a4b2bf]">
+      {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
+      {recommendation && (
+        <div role="status" data-testid="text-recommendation-all" className="space-y-2 border-l-2 border-[#00b9b3] pl-2 text-[11px] leading-relaxed text-[#a4b2bf]">
           <p>{recommendation.explanation}</p>
           {settings !== recommendation.applied && <p>Settings have been edited since the recommendation.</p>}
           <button type="button" data-testid="button-undo-recommend" onClick={() => {
@@ -583,7 +586,6 @@ export default function HalftonePage() {
               <button data-testid="button-sample" onClick={loadSample} className="text-[11px] text-[#7d8b9a] hover:text-[#00b9b3] underline underline-offset-2">Use built-in sample instead</button>
             )}
             {loadError && <p data-testid="text-load-error" className="text-[11px] text-[#ef6a5e]">{loadError}</p>}
-            {recommendationControl('image')}
           </Section>
 
           <Section title="Pre-processing">
@@ -615,13 +617,41 @@ export default function HalftonePage() {
           </Section>
 
           <div className="border border-[#262c35] bg-[#0d1216] rounded-[3px] p-3">
-            {recommendationControl('all')}
+            {recommendationControl}
           </div>
 
           <Section title="Halftone">
+            <div className="space-y-1">
+              <NumField
+                label="Max hole Ø — drag the slider or type a value"
+                testId="input-max-diameter"
+                value={toU(settings.maxDiameter, unit)}
+                onCommit={(v) => set('maxDiameter', clampMaxHoleDiameter(fromU(v, unit)))}
+                suffix={unit}
+                min={toU(MIN_MAX_HOLE_DIAMETER_MM, unit)}
+                max={toU(MAX_HOLE_DIAMETER_MM, unit)}
+                step={unit === 'in' ? 0.001 : 0.1}
+                digits={unit === 'in' ? 5 : 3}
+              />
+              <input
+                type="range"
+                aria-label="Maximum hole diameter"
+                aria-valuetext={`${toU(settings.maxDiameter, unit).toFixed(unit === 'in' ? 5 : 3)} ${unit}`}
+                data-testid="slider-max-diameter"
+                className="rng"
+                min={MIN_MAX_HOLE_DIAMETER_MM}
+                max={MAX_HOLE_DIAMETER_MM}
+                step={0.001}
+                value={settings.maxDiameter}
+                style={{ ['--p' as string]: `${settings.maxDiameter / MAX_HOLE_DIAMETER_MM * 100}%` }}
+                onChange={(e) => set('maxDiameter', clampMaxHoleDiameter(Number(e.target.value)))}
+              />
+              <div className="flex justify-between font-mono text-[10px] text-[#7d8b9a]">
+                <span>Min hole: 0 {unit}</span>
+                <span>Cap: {unit === 'mm' ? '25 mm' : '0.98425 in'}</span>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2">
-              {lenField('Max hole Ø', 'maxDiameter', 'input-max-diameter')}
-              {lenField('Min hole Ø (0 omits)', 'minDiameter', 'input-min-diameter')}
               {lenField('Pitch (c-to-c)', 'pitch', 'input-pitch')}
               {lenField('Min web / gap', 'gap', 'input-gap')}
             </div>
@@ -748,7 +778,7 @@ export default function HalftonePage() {
               <div className="px-3 py-1.5 border-b border-[#262c35] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#f0b04a]" data-testid="text-warnings">
                 {heavy && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {result!.holes.length.toLocaleString()} holes / {result!.candidateCount.toLocaleString()} sites — large files may slow CAM software. Increase pitch to reduce.</span>}
                 {result?.clamped && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Hole diameters clamped to keep the minimum web.</span>}
-                {result && result.holes.length === 0 && !stale && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> No holes generated — lower min diameter or adjust tones.</span>}
+                {result && result.holes.length === 0 && !stale && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> No holes generated — adjust tones, maximum hole size or spacing.</span>}
               </div>
             )}
             <div className={cn('grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 transition-opacity', stale && 'opacity-60')}>
@@ -772,7 +802,7 @@ export default function HalftonePage() {
           <ol className="space-y-2.5 text-[12.5px] text-[#c4ced7] list-decimal pl-4 marker:text-[#00b9b3] marker:font-mono">
             <li>Load a PNG, JPG or WebP. Tune brightness, contrast, gamma and blur while watching the Grayscale view.</li>
             <li>Set the physical width/height. With the ratio locked, the other side follows the image proportions.</li>
-            <li>Choose max/min hole diameter, pitch and minimum web. Diameters are clamped automatically so neighbouring holes never break through.</li>
+            <li>Set maximum hole diameter with the slider or type its value (up to 25 mm, approximately 0.98425 in). Minimum hole size is always zero; white areas have no hole. Set pitch and minimum web. Diameters are clamped automatically so neighbouring holes never break through.</li>
             <li>Pick Grid, Hex or Jittered layout. Jitter keeps the same clearance rules.</li>
             <li>Select your V-bit angle. Depth = (Ø / 2) / tan(angle / 2). Set stock thickness to get a warning if a plunge would cut through.</li>
             <li>Export SVG. The file has exact physical width/height, a <span className="font-mono text-[#00b9b3]">border</span> group and a <span className="font-mono text-[#00b9b3]">vbit-holes</span> group of circles — assign a drilling or V-carve plunge toolpath in VCarve, Aspire, Fusion 360 or Carbide Create.</li>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recommendFromImage } from '../src/lib/recommend.ts';
-import { DEFAULT_SETTINGS } from '../src/lib/halftone.ts';
+import { DEFAULT_SETTINGS, MAX_HOLE_DIAMETER_MM, clampMaxHoleDiameter, generatePattern, createSvg } from '../src/lib/halftone.ts';
 
 function image(width: number, height: number, value: (x: number, y: number) => number): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -16,7 +16,7 @@ function image(width: number, height: number, value: (x: number, y: number) => n
 }
 
 test('preserves every physical constraint and does not mutate inputs', () => {
-  const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, minDiameter: 0.4, gap: 0.8, stockThickness: 6, angle: 60, border: true, invert: true };
+  const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, gap: 0.8, stockThickness: 6, angle: 60, border: true, invert: true };
   const before = { ...current };
   const result = recommendFromImage(image(160, 120, x => x * 255 / 159), current);
   const changed = new Set(['brightness', 'contrast', 'gamma', 'blur', 'pitch', 'layout', 'jitter']);
@@ -28,32 +28,46 @@ test('preserves every physical constraint and does not mutate inputs', () => {
   assert.ok(result.settings.pitch >= current.maxDiameter + current.gap);
 });
 
-test('image-only mode preserves every halftone setting for each layout', () => {
-  const source = image(120, 120, x => x * 255 / 119);
-  for (const layout of ['grid', 'hex', 'jitter'] as const) {
-    const current = { ...DEFAULT_SETTINGS, layout, pitch: 5.25, jitter: 0.65, brightness: 74, contrast: 37 };
-    const { settings, explanation } = recommendFromImage(source, current, 'image');
-    const imageFields = new Set(['brightness', 'contrast', 'gamma', 'blur']);
-    for (const key of Object.keys(current) as (keyof typeof current)[]) {
-      if (!imageFields.has(key)) assert.equal(settings[key], current[key], `${layout}: ${key}`);
-    }
-    assert.notEqual(settings.brightness, current.brightness);
-    assert.match(explanation, /All halftone/);
-  }
-});
-
 test('combined mode adjusts image and halftone settings without relaxing machining limits', () => {
   const current = { ...DEFAULT_SETTINGS, layout: 'jitter' as const, jitter: 0.8, pitch: 10, brightness: 74 };
-  const { settings } = recommendFromImage(image(160, 160, () => 128), current, 'all');
+  const { settings } = recommendFromImage(image(160, 160, () => 128), current);
   assert.notEqual(settings.brightness, current.brightness);
   assert.notEqual(settings.pitch, current.pitch);
   assert.equal(settings.layout, 'hex');
   assert.equal(settings.jitter, 0);
   assert.equal(settings.maxDiameter, current.maxDiameter);
-  assert.equal(settings.minDiameter, current.minDiameter);
   assert.equal(settings.gap, current.gap);
   assert.equal(settings.width, current.width);
   assert.equal(settings.height, current.height);
+});
+
+test('manual and slider diameter bounds use the same physical cap in both units', () => {
+  assert.equal(clampMaxHoleDiameter(25), MAX_HOLE_DIAMETER_MM);
+  assert.equal(clampMaxHoleDiameter(1 * 25.4), 25);
+  assert.equal(clampMaxHoleDiameter(100), 25);
+  assert.equal(clampMaxHoleDiameter(3.456), 3.456);
+  assert.ok(clampMaxHoleDiameter(0) > 0);
+  assert.throws(() => clampMaxHoleDiameter(NaN), /finite/);
+  const mm = clampMaxHoleDiameter(25);
+  assert.ok(Math.abs(mm / 25.4 - 0.984251968503937) < 1e-12);
+});
+
+test('engine and recommendations reject oversized diameters, including SVG exports', () => {
+  const current = { ...DEFAULT_SETTINGS, maxDiameter: 25.4 };
+  const source = image(10, 10, () => 0);
+  const result = generatePattern(source, current);
+  assert.match(result.error!, /25 mm/);
+  assert.throws(() => recommendFromImage(source, current), /25 mm/);
+  assert.throws(() => createSvg(result, current, 'in'), /25 mm/);
+});
+
+test('minimum size is fixed at zero, retaining tiny dots but omitting pure white', () => {
+  assert.equal('minDiameter' in DEFAULT_SETTINGS, false);
+  const tiny = generatePattern(image(10, 10, () => 254), { ...DEFAULT_SETTINGS });
+  assert.ok(tiny.holes.length > 0);
+  assert.ok(tiny.minDiameter > 0 && tiny.minDiameter < 0.3);
+  const white = generatePattern(image(10, 10, () => 255), { ...DEFAULT_SETTINGS });
+  assert.equal(white.holes.length, 0);
 });
 
 test('fits midtone coverage closer to original than neutral settings', () => {

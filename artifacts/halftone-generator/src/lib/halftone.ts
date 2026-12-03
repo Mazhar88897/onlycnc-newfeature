@@ -8,7 +8,6 @@ export interface Settings {
   blur: number;
   invert: boolean;
   maxDiameter: number;
-  minDiameter: number;
   pitch: number;
   gap: number;
   layout: 'grid' | 'hex' | 'jitter';
@@ -33,10 +32,19 @@ export interface PatternResult {
   error?: string;
 }
 
+export const MAX_HOLE_DIAMETER_MM = 25;
+export const MIN_MAX_HOLE_DIAMETER_MM = 0.001;
+
+/** Used by both manual input and the slider; values are physical mm. */
+export function clampMaxHoleDiameter(mm: number): number {
+  if (!Number.isFinite(mm)) throw new Error('Maximum hole diameter must be a finite number.');
+  return Math.max(MIN_MAX_HOLE_DIAMETER_MM, Math.min(MAX_HOLE_DIAMETER_MM, mm));
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   width: 300, height: 300,
   brightness: 0, contrast: 0, gamma: 1, blur: 0,
-  invert: false, maxDiameter: 3.2, minDiameter: 0,
+  invert: false, maxDiameter: 3.2,
   pitch: 4, gap: 0.6, layout: 'hex', jitter: 0.25,
   border: false, borderThickness: 2, borderGap: 5,
   cornerRadius: 0, angle: 90, stockThickness: 0,
@@ -56,7 +64,7 @@ function validate(s: Settings): string | undefined {
   }
   if (s.width <= 0 || s.height <= 0) return 'Width and height must be greater than zero.';
   if (s.pitch <= 0) return 'Dot spacing must be greater than zero.';
-  if (s.minDiameter < 0 || s.maxDiameter <= 0 || s.minDiameter > s.maxDiameter) return 'Set a positive maximum diameter, with minimum no larger than maximum.';
+  if (s.maxDiameter <= 0 || s.maxDiameter > MAX_HOLE_DIAMETER_MM) return 'Maximum hole diameter must be greater than zero and no larger than 25 mm.';
   if (s.gap < 0) return 'Minimum material gap cannot be negative.';
   if (s.angle <= 0 || s.angle >= 180) return 'V-bit angle must be between 0° and 180°.';
   if (s.gamma <= 0 || s.gamma > 10 || s.blur < 0 || s.blur > 30) return 'Gamma must be greater than zero and smoothing between 0 and 30.';
@@ -190,7 +198,7 @@ export function generatePattern(image: ImageData, s: Settings): PatternResult {
       const darkness = clamp(1 - sample(image, (x - inset) / fieldWidth, (y - inset) / fieldHeight), 0, 1);
       // Area-linear tone mapping; true white is omitted rather than forcing a peck.
       const wanted = s.maxDiameter * Math.sqrt(darkness);
-      if (wanted <= 1e-7 || wanted < s.minDiameter) continue;
+      if (wanted <= 1e-7) continue;
       const roundRadius = s.border ? Math.max(0, Math.min(s.cornerRadius, Math.min(s.width, s.height) / 2) - inset) : 0;
       const qx = Math.abs(x - s.width / 2) - (fieldWidth / 2 - roundRadius);
       const qy = Math.abs(y - s.height / 2) - (fieldHeight / 2 - roundRadius);
@@ -207,7 +215,7 @@ export function generatePattern(image: ImageData, s: Settings): PatternResult {
         }
       }
       if (diameter < wanted - 1e-7) result.clamped = true;
-      if (diameter <= 1e-7 || diameter < s.minDiameter) continue;
+      if (diameter <= 1e-7) continue;
       const hole = { x, y, diameter };
       result.holes.push(hole);
       const key = `${bx},${by}`;
