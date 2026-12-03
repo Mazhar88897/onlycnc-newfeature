@@ -256,6 +256,7 @@ export default function HalftonePage() {
   const [dragOver, setDragOver] = useState(false);
   const [box, setBox] = useState({ w: 800, h: 600 });
   const [recommendation, setRecommendation] = useState<{ previous: Settings; applied: Settings; explanation: string } | null>(null);
+  const [recommendationInfoOpen, setRecommendationInfoOpen] = useState(false);
   const [recommendError, setRecommendError] = useState<string | null>(null);
   const [recommending, setRecommending] = useState(false);
 
@@ -424,6 +425,7 @@ export default function HalftonePage() {
         ...settings, brightness: 0, contrast: 0, gamma: 1, blur: 0, invert: false,
       });
       const next = recommendFromImage(original, settings);
+      setRecommendationInfoOpen(false);
       setRecommendation({ previous: settings, applied: next.settings, explanation: next.explanation });
       setSettings(next.settings);
       setView('halftone');
@@ -508,14 +510,30 @@ export default function HalftonePage() {
       </p>
       {recommendError && <p role="alert" className="text-[11px] text-[#ef6a5e]">{recommendError}</p>}
       {recommendation && (
-        <div role="status" data-testid="text-recommendation-all" className="space-y-2 border-l-2 border-[#00b9b3] pl-2 text-[11px] leading-relaxed text-[#a4b2bf]">
-          <p>{recommendation.explanation}</p>
-          {settings !== recommendation.applied && <p>Settings have been edited since the recommendation.</p>}
-          <button type="button" data-testid="button-undo-recommend" onClick={() => {
-            setSettings(recommendation.previous);
-            setRecommendation(null);
-            setRecommendError(null);
-          }} className="text-[#00d2ca] underline underline-offset-2">Restore settings from before recommendation</button>
+        <div className="space-y-2 text-[11px] leading-relaxed text-[#a4b2bf]">
+          <p role="status" className="sr-only">Recommended settings applied.</p>
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" data-testid="button-undo-recommend" onClick={() => {
+              setSettings(recommendation.previous);
+              setRecommendation(null);
+              setRecommendError(null);
+              setRecommendationInfoOpen(false);
+            }} className="min-h-7 text-[#00d2ca] underline underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00d2ca]">Restore Previous Settings</button>
+            <button
+              type="button"
+              data-testid="button-recommend-info"
+              aria-expanded={recommendationInfoOpen}
+              aria-controls="recommendation-information"
+              onClick={() => setRecommendationInfoOpen((open) => !open)}
+              className="min-h-7 shrink-0 text-[#00d2ca] underline underline-offset-2 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00d2ca]"
+            >More Information</button>
+          </div>
+          {recommendationInfoOpen && (
+            <div id="recommendation-information" data-testid="text-recommendation-all" className="space-y-2 border-l-2 border-[#00b9b3] pl-2">
+              <p>{recommendation.explanation}</p>
+              {settings !== recommendation.applied && <p>Settings have been edited since the recommendation.</p>}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -617,11 +635,13 @@ export default function HalftonePage() {
               <NumField testId="input-height" label="Height" value={toU(settings.height, unit)} onCommit={(v) => v > 0 && setHeight(fromU(v, unit))} suffix={unit} step={unit === 'in' ? 0.1 : 1} min={0} digits={unit === 'in' ? 4 : 2} />
             </div>
             <Toggle testId="toggle-border" label="Border" checked={settings.border} onChange={(v) => set('border', v)} />
-            <div className="grid grid-cols-3 gap-2">
-              {lenField('Thickness', 'borderThickness', 'input-border-thickness', { disabled: !settings.border })}
-              {lenField('Gap', 'borderGap', 'input-border-gap', { disabled: !settings.border })}
-              {lenField('Radius', 'cornerRadius', 'input-corner-radius', { disabled: !settings.border })}
-            </div>
+            {settings.border && (
+              <div className="grid grid-cols-3 gap-2">
+                {lenField('Thickness', 'borderThickness', 'input-border-thickness')}
+                {lenField('Gap', 'borderGap', 'input-border-gap')}
+                {lenField('Radius', 'cornerRadius', 'input-corner-radius')}
+              </div>
+            )}
           </Section>
 
           <div className="border border-[#262c35] bg-[#0d1216] rounded-[3px] p-3">
@@ -710,7 +730,9 @@ export default function HalftonePage() {
               <span className="block text-[11px] text-[#7d8b9a] mb-1">Layout</span>
               <Segmented testId="layout" value={settings.layout} onChange={(v) => set('layout', v)} options={[{ value: 'grid', label: 'Grid' }, { value: 'hex', label: 'Hex' }, { value: 'jitter', label: 'Jittered' }]} />
             </div>
-            <SliderField testId="jitter" label="Jitter amount" min={0} max={1} step={0.01} value={settings.jitter} display={`${Math.round(settings.jitter * 100)}%`} disabled={settings.layout !== 'jitter'} onChange={(v) => set('jitter', v)} />
+            {settings.layout === 'jitter' && (
+              <SliderField testId="jitter" label="Jitter amount" min={0} max={1} step={0.01} value={settings.jitter} display={`${Math.round(settings.jitter * 100)}%`} onChange={(v) => set('jitter', v)} />
+            )}
           </Section>
 
           <Section title="V-bit & depth">
