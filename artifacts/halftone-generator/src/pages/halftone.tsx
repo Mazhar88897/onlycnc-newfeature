@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   AlertTriangle,
   ChevronDown,
+  Contrast,
   Download,
   HelpCircle,
   ImageUp,
@@ -9,10 +10,8 @@ import {
   Link2Off,
   Maximize,
   Minus,
-  Moon,
   Plus,
   RotateCcw,
-  Sun,
   WandSparkles,
 } from 'lucide-react';
 import {
@@ -49,7 +48,6 @@ import {
 
 type Unit = 'mm' | 'in';
 type View = 'source' | 'gray' | 'halftone';
-type Bg = 'dark' | 'light';
 
 const GRID_GENERATOR_URL = 'https://e47254bb-fe50-4bfa-8dab-030ab9cd8ef4-00-1trl0i8hwayw4.picard.replit.dev/';
 const ANGLE_PRESETS = [30, 45, 60, 90, 120];
@@ -250,7 +248,7 @@ export default function HalftonePage() {
   const [computeError, setComputeError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [view, setView] = useState<View>('halftone');
-  const [bg, setBg] = useState<Bg>('dark');
+  const [previewInverted, setPreviewInverted] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -369,7 +367,10 @@ export default function HalftonePage() {
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, pw, ph);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pw, ph);
     if (view === 'source' && image) {
+      ctx.filter = previewInverted ? 'invert(1)' : 'none';
       ctx.drawImage(image, 0, 0, pw, ph);
       return;
     }
@@ -379,14 +380,15 @@ export default function HalftonePage() {
       tmp.height = computed.gray.height;
       tmp.getContext('2d')!.putImageData(computed.gray, 0, 0);
       ctx.imageSmoothingEnabled = true;
+      ctx.filter = previewInverted ? 'invert(1)' : 'none';
       ctx.drawImage(tmp, 0, 0, pw, ph);
       return;
     }
     if (view === 'halftone' && computed) {
       const s = computed.settings;
       const k = pw / s.width; // px per mm
-      const stock = bg === 'dark' ? '#141b22' : '#f4f1ea';
-      const ink = bg === 'dark' ? '#e9eef2' : '#14181d';
+      const stock = previewInverted ? '#000000' : '#ffffff';
+      const ink = previewInverted ? '#ffffff' : '#000000';
       ctx.fillStyle = stock;
       ctx.fillRect(0, 0, pw, ph);
       if (s.border && s.borderThickness > 0) {
@@ -410,7 +412,7 @@ export default function HalftonePage() {
       }
       ctx.fill();
     }
-  }, [computed, view, bg, dispW, dispH, image]);
+  }, [computed, view, previewInverted, dispW, dispH, image]);
 
   /* --- actions --- */
   const recommend = async () => {
@@ -778,8 +780,8 @@ export default function HalftonePage() {
             <div className="w-[250px] shrink-0">
               <ViewSegmented testId="view" size="sm" value={view} onChange={setView} options={[{ value: 'source', label: 'Source' }, { value: 'gray', label: 'Grayscale' }, { value: 'halftone', label: 'Halftone' }]} />
             </div>
-            <button data-testid="button-preview-bg" onClick={() => setBg((b) => (b === 'dark' ? 'light' : 'dark'))} className="h-7 px-2 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[11px] text-[#8b98a5] hover:text-[#e3e9ee] shrink-0" title="Preview background only; export is unaffected">
-              {bg === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />} {bg === 'dark' ? 'Dark' : 'Light'} preview
+            <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#8b98a5]')} title="Invert the image preview only; the white workspace, machining settings and export are unaffected">
+              <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Inverted preview' : 'Invert preview'}
             </button>
             <div className="flex items-center border border-[#262c35] rounded-[2px] shrink-0">
               <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#8b98a5] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
@@ -803,7 +805,7 @@ export default function HalftonePage() {
             </div>
           </div>
 
-          <div ref={workspaceRef} className={cn('relative flex-1 min-h-[58vh] md:min-h-0 overflow-auto thin-scroll workspace-grid', bg === 'light' && 'light')}>
+          <div ref={workspaceRef} className="relative flex-1 min-h-[58vh] md:min-h-0 overflow-auto thin-scroll workspace-grid light">
             {image ? (
               <div className="min-w-full min-h-full grid place-items-center" style={{ padding: pad }}>
                 <div className="relative" style={{ width: dispW, height: dispH }}>
@@ -815,16 +817,16 @@ export default function HalftonePage() {
                   />
                   {view === 'halftone' && (
                     <>
-                      <div className={cn('absolute -top-5 left-0 right-0 flex items-center gap-1 font-mono text-[10px]', bg === 'dark' ? 'text-[#56636f]' : 'text-[#6a7480]')}>
+                      <div className="absolute -top-5 left-0 right-0 flex items-center gap-1 font-mono text-[10px] text-[#6a7480]">
                         <span className="flex-1 h-px bg-current opacity-50" />{fmt(shown.width, unit)} {unit}<span className="flex-1 h-px bg-current opacity-50" />
                       </div>
-                      <div className={cn('absolute top-0 bottom-0 -left-5 flex flex-col items-center gap-1 font-mono text-[10px] [writing-mode:vertical-rl] rotate-180', bg === 'dark' ? 'text-[#56636f]' : 'text-[#6a7480]')}>
+                      <div className="absolute top-0 bottom-0 -left-5 flex flex-col items-center gap-1 font-mono text-[10px] [writing-mode:vertical-rl] rotate-180 text-[#6a7480]">
                         <span className="flex-1 w-px bg-current opacity-50" />{fmt(shown.height, unit)} {unit}<span className="flex-1 w-px bg-current opacity-50" />
                       </div>
                     </>
                   )}
                   {!computed && view !== 'source' && (
-                    <div className="absolute inset-0 bg-[#141b22] animate-pulse" data-testid="skeleton-preview" />
+                    <div className="absolute inset-0 bg-white animate-pulse" data-testid="skeleton-preview" />
                   )}
                 </div>
               </div>
@@ -881,7 +883,7 @@ export default function HalftonePage() {
             <li>Select your V-bit angle. Depth = (Ø / 2) / tan(angle / 2). Set stock thickness to get a warning if a plunge would cut through.</li>
             <li>Export SVG. The file has exact physical width/height, a <span className="font-mono text-[#00b9b3]">border</span> group and a <span className="font-mono text-[#00b9b3]">vbit-holes</span> group of circles — assign a drilling or V-carve plunge toolpath in VCarve, Aspire, Fusion 360 or Carbide Create.</li>
           </ol>
-          <p className="text-[11px] text-[#5f6c78]">The light/dark preview switch only changes the on-screen background. It never changes export geometry or the tone inversion.</p>
+          <p className="text-[11px] text-[#5f6c78]">Invert preview swaps the image colours while keeping the surrounding workspace white. It never changes machining settings, the preprocessing tone inversion or SVG export geometry.</p>
         </DialogContent>
       </Dialog>
     </div>

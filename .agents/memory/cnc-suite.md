@@ -6,7 +6,9 @@ New tools sit alongside the Grid Gcode Generator and should use its UI as the st
 
 **Why:** The user explicitly requested consistency across their CNC tools and described the landing page as a later piece.
 
-**How to apply:** Maintain the shared Only CNCs identity and compatible navigation when adding tools. For photo-based halftone work, provide light and dark preview backgrounds independently from tone inversion.
+**How to apply:** Maintain the shared Only CNCs identity and compatible navigation when adding tools. Keep the halftone preview workspace white in both preview modes; the preview toggle only inverts the image's black and white appearance, independently from machining tone inversion and export.
+
+**Why the preview stays white:** The user replaced the earlier light/dark background request with “always keep the background white on both” so the button “just inverts the black and white on the image.”
 
 Automatic image recommendations must preserve physical output size, maximum hole limit, the selected material-gap percentage, border, bit angle and stock thickness.
 
