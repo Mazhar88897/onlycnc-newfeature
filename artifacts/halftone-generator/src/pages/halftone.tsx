@@ -30,6 +30,8 @@ import { createSampleImage } from '@/lib/sample';
 import { recommendFromImage } from '@/lib/recommend';
 import { MIN_PITCH_MM, PITCH_SLIDER_MAX_MM, MAX_GAP_PERCENT, gapPercentage, withPitch, withGapPercentage, effectiveMaxDiameter } from '@/lib/spacing';
 import { cn } from '@/lib/utils';
+import { BackgroundRemovalDialog } from '@/components/background-removal-dialog';
+import type { BackgroundMask } from '@/lib/background-mask';
 import {
   Dialog,
   DialogContent,
@@ -241,6 +243,9 @@ export default function HalftonePage() {
   const [unit, setUnit] = useState<Unit>('mm');
   const [lock, setLock] = useState(true);
   const [image, setImage] = useState<ImageBitmap | null>(null);
+  const [originalImage, setOriginalImage] = useState<ImageBitmap | null>(null);
+  const [backgroundMask, setBackgroundMask] = useState<BackgroundMask | null>(null);
+  const [backgroundEditorOpen, setBackgroundEditorOpen] = useState(false);
   const [imageName, setImageName] = useState('');
   const [isSample, setIsSample] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -279,6 +284,9 @@ export default function HalftonePage() {
     setRecommendation(null);
     setRecommendError(null);
     setImage(bmp);
+    setOriginalImage(bmp);
+    setBackgroundMask(null);
+    setBackgroundEditorOpen(false);
     setImageName(name);
     setIsSample(sample);
     setLoadError(null);
@@ -610,6 +618,33 @@ export default function HalftonePage() {
               </span>
             </button>
             <input ref={fileRef} data-testid="input-file" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadFile(f); e.target.value = ''; }} />
+            {!isSample && originalImage && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  data-testid="button-remove-background"
+                  disabled={recommending}
+                  onClick={() => setBackgroundEditorOpen(true)}
+                  className="w-full min-h-8 flex items-center justify-center gap-2 rounded-[2px] border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-2 py-1.5 text-[11.5px] font-semibold text-[#00d2ca] hover:bg-[#00b9b3]/20 disabled:opacity-40"
+                >
+                  <WandSparkles className="h-3.5 w-3.5" />
+                  {backgroundMask ? 'Edit Background Removal' : 'Remove Background'}
+                </button>
+                {backgroundMask && (
+                  <button
+                    type="button"
+                    data-testid="button-restore-original-image"
+                    onClick={() => {
+                      setImage(originalImage);
+                      setBackgroundMask(null);
+                      setRecommendation(null);
+                      setRecommendError(null);
+                    }}
+                    className="text-[11px] text-[#00d2ca] underline underline-offset-2 hover:text-white"
+                  >Restore original image</button>
+                )}
+              </div>
+            )}
             {!isSample && (
               <button data-testid="button-sample" onClick={loadSample} className="text-[11px] text-[#7d8b9a] hover:text-[#00b9b3] underline underline-offset-2">Use built-in sample instead</button>
             )}
@@ -868,6 +903,21 @@ export default function HalftonePage() {
         </main>
       </div>
 
+      {backgroundEditorOpen && originalImage && (
+        <BackgroundRemovalDialog
+          source={originalImage}
+          initialMask={backgroundMask}
+          onClose={() => setBackgroundEditorOpen(false)}
+          onApply={(editedImage, mask) => {
+            setImage(editedImage);
+            setBackgroundMask(mask);
+            setRecommendation(null);
+            setRecommendError(null);
+            setBackgroundEditorOpen(false);
+          }}
+        />
+      )}
+
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="max-w-lg rounded-[3px] border-[#262c35] bg-[#101317]">
           <DialogHeader>
@@ -879,6 +929,7 @@ export default function HalftonePage() {
             <li>Set the physical width/height. With the ratio locked, the other side follows the image proportions.</li>
             <li>Set maximum hole diameter with the slider or type its value (up to 25 mm, approximately 0.98425 in). Minimum hole size is always zero; white areas have no hole. Adjust Dot Spacing with the slider or numeric input, then Material Gap as a percentage of spacing. For example, 4 mm spacing at 20% leaves 0.8 mm between holes and permits at most a 3.2 mm hole.</li>
             <li>The gap percentage stays fixed when spacing changes, including recommendations, so the physical bridge changes too. Check the displayed mm/in gap suits your stock. Hole diameters are automatically reduced when spacing, borders or jitter require it.</li>
+            <li>After uploading, Remove Background opens a local editor. Review the highlighted background, paint with Remove or Restore, then apply. You can reopen the mask or restore your original image. Removed areas remain uncut, including with inverted machining tones.</li>
             <li>Pick Grid, Hex or Jittered layout. Jitter keeps the same clearance rules.</li>
             <li>Select your V-bit angle. Depth = (Ø / 2) / tan(angle / 2). Set stock thickness to get a warning if a plunge would cut through.</li>
             <li>Export SVG. The file has exact physical width/height, a <span className="font-mono text-[#00b9b3]">border</span> group and a <span className="font-mono text-[#00b9b3]">vbit-holes</span> group of circles — assign a drilling or V-carve plunge toolpath in VCarve, Aspire, Fusion 360 or Carbide Create.</li>

@@ -60,6 +60,11 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   root: path.resolve(import.meta.dirname),
+  // Worker-only imports may otherwise be discovered after a photo is uploaded,
+  // causing Vite to reload the page and discard the in-memory editing session.
+  optimizeDeps: {
+    include: ['@huggingface/transformers'],
+  },
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,

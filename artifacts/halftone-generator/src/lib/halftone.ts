@@ -119,10 +119,15 @@ export function processImage(source: CanvasImageSource, settings: Settings): Ima
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas image processing is not supported in this browser.');
-  // Transparent image regions represent uncut white stock, not black holes.
+  // Remember transparency separately: removed areas must stay uncut even when
+  // brightness, blur or machining tone inversion would turn white pixels dark.
+  ctx.drawImage(source, 0, 0, width, height);
+  const sourcePixels = ctx.getImageData(0, 0, width, height);
+  // Composite RGB on white before filtering to avoid dark transparent-edge halos.
+  ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(source, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
   const pixels = ctx.getImageData(0, 0, width, height);
   let gray: Float32Array = new Float32Array(width * height);
   const contrast = (100 + clamp(settings.contrast, -100, 100)) / 100;
@@ -135,7 +140,8 @@ export function processImage(source: CanvasImageSource, settings: Settings): Ima
   }
   gray = gaussian(gray, width, height, clamp(settings.blur, 0, 30));
   for (let i = 0; i < gray.length; i++) {
-    const value = Math.round(clamp(gray[i]!, 0, 1) * 255);
+    const alpha = sourcePixels.data[i * 4 + 3]! / 255;
+    const value = Math.round((clamp(gray[i]!, 0, 1) * alpha + 1 - alpha) * 255);
     pixels.data[i * 4] = value;
     pixels.data[i * 4 + 1] = value;
     pixels.data[i * 4 + 2] = value;
