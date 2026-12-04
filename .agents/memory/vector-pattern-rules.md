@@ -32,3 +32,9 @@ For a single closed shape, the centre pivot and object rotation axis use the out
 **Why:** The user noted that odd-sided stars and polygons can have an off-centre silhouette within their bounds, making the default centre pivot visually wrong.
 
 **How to apply:** Compute the closed path's Bézier area centroid for shape centres; keep selection geometry and multi-object group transforms bounds-based.
+
+Keep primitive shapes live and parametric until the first actual node drag; then convert the edited source to a path while preserving its repeat effect.
+
+**Why:** The user chose direct node editing without a conversion step, while keeping shape-specific controls available until the outline is changed.
+
+**How to apply:** Show generated anchors immediately, but do not discard primitive parameters on selection or pointer-down alone.

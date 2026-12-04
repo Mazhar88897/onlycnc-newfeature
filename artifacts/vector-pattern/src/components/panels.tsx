@@ -210,14 +210,9 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
       )}
       {single && !single.children && (
         <div className="border-t border-[#262c35] pt-3 space-y-2">
-          {p ? (
-            <>
-              <Btn testId="button-convert-nodes" className="w-full" onClick={() => ed.actions.convertToNodes(single.id)}><Spline className="h-3.5 w-3.5" /> Convert to nodes</Btn>
-              <Hint label="Converting to nodes">Required before node editing. Sides, points and radius stop being editable.</Hint>
-            </>
-          ) : (
-            <Hint label="Node editing help">Node tool (A): drag anchors and Bézier handles. Hold Shift on a handle to mirror its partner.</Hint>
-          )}
+          {p
+            ? <Hint label="Node editing help">The Node tool shows anchors immediately. Dragging an anchor or handle turns this live shape into a regular path, so its shape-specific controls no longer apply. Its repeat effect is retained.</Hint>
+            : <Hint label="Node editing help">Node tool (A): drag anchors and Bézier handles. Hold Shift on a handle to mirror its partner.</Hint>}
         </div>
       )}
     </Section>

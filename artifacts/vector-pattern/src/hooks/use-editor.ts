@@ -105,7 +105,6 @@ export function useEditor() {
     previewEffect: (id: string, patch: Partial<Effect>) => tryPreview(() => setObjects(updateObj(base.objects, id, (o) => ({ ...o, effect: { ...(o.effect ?? defaultEffect()), ...patch } })))),
     addEffect: (id: string) => tryApply(() => setObjects(updateObj(base.objects, id, (o) => ({ ...o, effect: defaultEffect() }))), 'Repeat effect added. Edit the source and the copies follow live.'),
     removeEffect: (id: string) => tryApply(() => setObjects(updateObj(base.objects, id, (o) => { const n = { ...o }; delete n.effect; return n; })), 'Repeat effect removed.'),
-    convertToNodes: (id: string) => tryApply(() => setObjects(updateObj(base.objects, id, (o) => { const n = { ...o }; delete n.primitive; return n; })), 'Converted to editable nodes. Primitive parameters no longer apply.'),
     remove: () => {
       const ids = rootSelection(base.objects, selection);
       if (!ids.length) return;

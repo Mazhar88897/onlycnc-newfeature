@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from '
 import { bounds, centerOfObject, evaluate, pathData, primitiveObject } from '@/lib/geometry';
 import { toUnit, uid, type Document, type Node, type Primitive, type XY } from '@/lib/model';
 import {
-  findObj, isPrimitiveTool, KIND_LABEL, leaves, nodesPath, primitiveDefaults, rootSelection, topAncestor, transformSelection, updateObj,
+  editNode, findObj, isPrimitiveTool, KIND_LABEL, leaves, nodesPath, primitiveDefaults, rootSelection, topAncestor, transformSelection, updateObj,
   countAll, type Box, type Tool,
 } from '@/lib/editor';
 import type { EditorApi } from '@/hooks/use-editor';
@@ -17,7 +17,7 @@ type Drag =
   | { kind: 'resize'; base: Document; handle: string; b: Box; ids: string[]; doc?: Document }
   | { kind: 'rotate'; base: Document; c: XY; a0: number; ids: string[]; doc?: Document }
   | { kind: 'draw'; base: Document; start: XY; id: string; doc?: Document }
-  | { kind: 'node'; base: Document; id: string; index: number; part: 'p' | 'i' | 'o'; doc?: Document }
+  | { kind: 'node'; base: Document; id: string; index: number; part: 'p' | 'i' | 'o'; start: XY; doc?: Document }
   | { kind: 'guide'; base: Document; part: 'c' | 'e'; off: XY; doc?: Document }
   | { kind: 'pen'; index: number };
 
@@ -148,7 +148,7 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
   };
 
   const nodeObj = tool === 'node' && sel.length === 1 ? findObj(doc.objects, sel[0]) : undefined;
-  const nodeEditable = !!nodeObj && !nodeObj.children && !nodeObj.primitive;
+  const nodeEditable = !!nodeObj && !nodeObj.children;
 
   const down = (e: RPE<SVGSVGElement>) => {
     const p = toMM(e);
@@ -206,13 +206,11 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
     if (tool === 'node') {
       if (node && nodeObj) {
         const [i, part] = node.split(':');
-        drag.current = { kind: 'node', base, id: nodeObj.id, index: Number(i), part: part as 'p' | 'i' | 'o' };
+        drag.current = { kind: 'node', base, id: nodeObj.id, index: Number(i), part: part as 'p' | 'i' | 'o', start: p };
         return;
       }
       if (objId) {
         ed.setSelection([objId]);
-        const o = findObj(doc.objects, objId);
-        if (o?.primitive) ed.notify('info', `${o.name} is a live ${KIND_LABEL[o.primitive.kind].toLowerCase()}. Convert it to nodes in the Object panel to edit anchors.`);
         return;
       }
       ed.setSelection([]);
@@ -281,20 +279,11 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
         return;
       }
       if (d.kind === 'node') {
+        if (Math.hypot(p.x - d.start.x, p.y - d.start.y) * s < 1) return;
         const q = snapP(p);
         d.doc = {
           ...d.base,
-          objects: updateObj(d.base.objects, d.id, (o) => ({
-            ...o,
-            nodes: o.nodes.map((n, i) => {
-              if (i !== d.index) return n;
-              if (d.part === 'p') return { ...n, point: q };
-              const h = { x: q.x - n.point.x, y: q.y - n.point.y };
-              const opp = { x: -h.x, y: -h.y };
-              if (d.part === 'o') return e.shiftKey ? { ...n, handleOut: h, handleIn: opp } : { ...n, handleOut: h };
-              return e.shiftKey ? { ...n, handleIn: h, handleOut: opp } : { ...n, handleIn: h };
-            }),
-          })),
+          objects: updateObj(d.base.objects, d.id, (o) => editNode(o, d.index, d.part, q, e.shiftKey)),
         };
         ed.preview(d.doc);
         return;

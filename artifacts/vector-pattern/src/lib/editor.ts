@@ -39,6 +39,30 @@ export function mapObj(objs: VectorObject[], id: string, fn: (o: VectorObject) =
 }
 export const updateObj = (objs: VectorObject[], id: string, fn: (o: VectorObject) => VectorObject) => mapObj(objs, id, (o) => [fn(o)]);
 
+/** Keep a shape parametric until its first node edit, then retain only its path geometry. */
+export function makeNodeEditable(object: VectorObject): VectorObject {
+  if (!object.primitive) return object;
+  const editable = { ...object };
+  delete editable.primitive;
+  return editable;
+}
+
+export function editNode(object: VectorObject, index: number, part: 'p' | 'i' | 'o', point: XY, mirror = false): VectorObject {
+  if (!object.nodes[index]) return object;
+  const editable = makeNodeEditable(object);
+  return {
+    ...editable,
+    nodes: editable.nodes.map((node, i) => {
+      if (i !== index) return node;
+      if (part === 'p') return { ...node, point };
+      const handle = { x: point.x - node.point.x, y: point.y - node.point.y };
+      if (!mirror) return part === 'o' ? { ...node, handleOut: handle } : { ...node, handleIn: handle };
+      const opposite = { x: -handle.x, y: -handle.y };
+      return part === 'o' ? { ...node, handleOut: handle, handleIn: opposite } : { ...node, handleIn: handle, handleOut: opposite };
+    }),
+  };
+}
+
 export function removeIds(objs: VectorObject[], ids: Set<string>): VectorObject[] {
   return objs.filter((o) => !ids.has(o.id)).map((o) => (o.children ? { ...o, children: removeIds(o.children, ids) } : o));
 }
