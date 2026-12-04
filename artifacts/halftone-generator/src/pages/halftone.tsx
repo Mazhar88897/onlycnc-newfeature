@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
-  ChevronDown,
   Contrast,
   Download,
   HelpCircle,
@@ -39,19 +38,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { ToolSwitcher } from '@/components/tool-switcher';
 
 type Unit = 'mm' | 'in';
 type View = 'source' | 'gray' | 'halftone';
 
-const GRID_GENERATOR_URL = 'https://e47254bb-fe50-4bfa-8dab-030ab9cd8ef4-00-1trl0i8hwayw4.picard.replit.dev/';
 const ANGLE_PRESETS = [30, 45, 60, 90, 120];
 const HEAVY_HOLES = 25000;
 const TEAL = '#00b9b3';
@@ -596,33 +587,7 @@ export default function HalftonePage() {
       <header className="h-14 shrink-0 flex items-center gap-4 px-4 border-b border-[#262c35] bg-[#101317]">
         <Wordmark />
         <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button data-testid="button-tools" className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 text-[12px] text-[#c4ced7] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors">
-              <span className="text-[#5f6c78]">Tools /</span> Halftone Generator <ChevronDown className="h-3.5 w-3.5 text-[#5f6c78]" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64 rounded-[3px] border-[#262c35] bg-[#101317]">
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.14em] text-[#5f6c78]">Only CNCs tools</DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a data-testid="link-grid-generator" href={GRID_GENERATOR_URL} target="_blank" rel="noreferrer" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Grid Gcode Generator</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Development link</span>
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#262c35]" />
-            <DropdownMenuItem data-testid="link-halftone" className="flex flex-col items-start gap-0.5">
-              <span className="text-[12.5px] text-[#00b9b3]">Halftone Generator</span>
-              <span className="text-[10.5px] text-[#5f6c78]">Current tool</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a data-testid="link-vector-pattern" href="/vector-pattern/" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Vector Pattern Tool</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Draw, repeat and trim stroke paths</span>
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ToolSwitcher current="halftone" />
         <div className="ml-auto flex items-center gap-2">
           <UnitSegmented testId="toggle-unit" size="sm" value={unit} onChange={setUnit} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }]} />
           <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="Help">

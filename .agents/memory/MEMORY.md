@@ -1,4 +1,5 @@
 - [CNC tool suite direction](cnc-suite.md) — new tools should match the Grid Gcode Generator; a shared tool-selection landing page is planned later.
+- [Grid Generator integration](grid-generator-integration.md) — preserve original machining behaviour; use internal toolbox links rather than another project's preview URL.
 - [Preview component generics](preview-generics.md) — infer JSX component generics to avoid development preview instrumentation parse errors.
 - [Background editing](background-editing.md) — keep reviewed mask edits local and reversible; removed areas must stay uncut after tone adjustments.
 - [Vector geometry constraints](vector-pattern-rules.md) — preserve true-scale stroke centerlines; open crop adds no connections, closed crop warns and rejects unsupported topology.

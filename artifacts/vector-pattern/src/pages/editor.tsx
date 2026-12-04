@@ -17,8 +17,6 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-const GRID_GENERATOR_URL = 'https://e47254bb-fe50-4bfa-8dab-030ab9cd8ef4-00-1trl0i8hwayw4.picard.replit.dev/';
-
 const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'select', label: 'Select', key: 'V', icon: <MousePointer2 className="h-4 w-4" /> },
   { id: 'node', label: 'Node', key: 'A', icon: <Spline className="h-4 w-4" /> },
@@ -163,7 +161,7 @@ export default function EditorPage() {
           <DropdownMenuContent align="start" className="w-64 rounded-[3px] border-[#262c35] bg-[#101317]">
             <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.14em] text-[#5f6c78]">Only CNCs tools</DropdownMenuLabel>
             <DropdownMenuItem asChild>
-              <a data-testid="link-grid-generator" href={GRID_GENERATOR_URL} target="_blank" rel="noreferrer" className="flex flex-col items-start gap-0.5 cursor-pointer">
+              <a data-testid="link-grid-generator" href="/grid-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
                 <span className="text-[12.5px]">Grid Gcode Generator</span>
                 <span className="text-[10.5px] text-[#5f6c78]">Grid-based CNC G-code generation</span>
               </a>

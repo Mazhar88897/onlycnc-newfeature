@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -13,6 +13,7 @@ import {
 } from 'wouter';
 
 const queryClient = new QueryClient();
+const GridGeneratorPage = lazy(() => import('@/pages/grid-generator'));
 
 function Router() {
   return (
@@ -22,6 +23,13 @@ function Router() {
       <Switch>
         <Route path="/" component={HalftonePage} />
         <Route path="/halftone" component={HalftonePage} />
+        <Route path="/grid-generator">
+          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading Grid Gcode Generator…</div>}>
+            <TooltipProvider delayDuration={500}>
+              <GridGeneratorPage />
+            </TooltipProvider>
+          </Suspense>
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>
