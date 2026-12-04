@@ -29,6 +29,17 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'hand', label: 'Pan', key: 'H', icon: <Hand className="h-4 w-4" /> },
 ];
 
+const ONBOARDING_DISMISSED_KEY = 'vector-pattern:onboarding-dismissed';
+
+function readOnboardingDismissed() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export default function EditorPage() {
   const ed = useEditor();
   const [tool, setTool] = useState<Tool>('select');
@@ -36,13 +47,21 @@ export default function EditorPage() {
   const [grid, setGrid] = useState<GridState>({ size: 1, show: true, snap: false });
   const [fitKey, setFitKey] = useState(0);
   const [help, setHelp] = useState(false);
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(readOnboardingDismissed);
   const [cursor, setCursor] = useState<XY | null>(null);
   const [importing, setImporting] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const unit = ed.doc.unit;
   const empty = ed.doc.objects.length === 0 && !ed.draft;
+  const dismissOnboarding = () => {
+    setOnboardingDismissed(true);
+    try {
+      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, 'true');
+    } catch {
+      ed.notify('warn', 'The guide is closed, but this browser could not save that preference.');
+    }
+  };
 
   const zoomBy = useCallback((k: number) => {
     const el = wsRef.current;
@@ -224,7 +243,7 @@ export default function EditorPage() {
         <main className="relative flex-none lg:flex-1 min-w-0 min-h-[420px] lg:min-h-0 flex flex-col h-[62dvh] lg:h-auto">
           <div ref={wsRef} className="relative flex-1 min-h-0">
             <Workspace ed={ed} tool={tool} view={view} setView={setView} grid={grid} fitKey={fitKey} onCursor={setCursor} />
-            {empty && tool === 'select' && !onboardingDismissed && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} onDismiss={() => setOnboardingDismissed(true)} />}
+            {empty && tool === 'select' && !onboardingDismissed && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} onDismiss={dismissOnboarding} />}
             <div className="absolute right-3 bottom-3 flex items-center border border-[#262c35] bg-[#101317]/95 rounded-[2px]">
               <button data-testid="button-zoom-out" aria-label="Zoom out" onClick={() => zoomBy(0.8)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Minus className="h-3.5 w-3.5" /></button>
               <span data-testid="text-zoom" className="w-14 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round((view.s / (96 / 25.4)) * 100)}%</span>
