@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronRight, Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import onlyCncsLogo from '@/assets/only-cncs-logo.webp';
 
 export function Section({ title, children, aside, testId, collapsible = false }: { title: string; children: ReactNode; aside?: ReactNode; testId?: string; collapsible?: boolean }) {
   const [open, setOpen] = useState(true);
@@ -193,11 +194,12 @@ export function Btn({ children, onClick, disabled, testId, tone = 'ghost', class
 
 export function Wordmark() {
   return (
-    <div className="leading-none select-none shrink-0" data-testid="text-wordmark">
-      <div className="text-[10px] font-bold tracking-[0.32em] text-[#00b9b3]">ONLY</div>
-      <div className="text-[22px] font-extrabold tracking-[-0.02em] text-[#f1f5f8] -mt-[1px]">CNCs</div>
-      <div className="text-[7.5px] font-semibold tracking-[0.28em] text-[#5f6c78] mt-[3px]">MAKING CNC EASY</div>
-    </div>
+    <img
+      src={onlyCncsLogo}
+      alt="Only CNCs — Making CNC Easy"
+      data-testid="text-wordmark"
+      className="h-10 sm:h-11 w-auto shrink-0 select-none object-contain"
+    />
   );
 }
 
