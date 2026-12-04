@@ -1,16 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { Info } from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-export function Section({ title, children, aside, testId }: { title: string; children: ReactNode; aside?: ReactNode; testId?: string }) {
+export function Section({ title, children, aside, testId, collapsible = false }: { title: string; children: ReactNode; aside?: ReactNode; testId?: string; collapsible?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const contentId = testId ? `${testId}-content` : undefined;
   return (
     <section data-testid={testId} className="panel-in border border-[#262c35] bg-[#0d1216] rounded-[3px]">
       <header className="flex items-center justify-between gap-2 px-3 h-8 border-b border-[#262c35]">
-        <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</h2>
+        {collapsible ? (
+          <button
+            type="button"
+            data-testid={`button-toggle-${testId}`}
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={() => setOpen((value) => !value)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
+          >
+            <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform', open && 'rotate-90')} />
+            <span className="truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</span>
+          </button>
+        ) : <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</h2>}
         {aside}
       </header>
-      <div className="p-3 space-y-3">{children}</div>
+      {(!collapsible || open) && <div id={contentId} className="p-3 space-y-3">{children}</div>}
     </section>
   );
 }

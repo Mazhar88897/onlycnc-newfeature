@@ -61,6 +61,7 @@ export function LayersPanel({ ed }: { ed: EditorApi }) {
     <Section
       title="Layers"
       testId="panel-layers"
+      collapsible
       aside={<span className="font-mono text-[10px] text-[#56636f]" data-testid="text-selection-count">{ed.sel.length ? `${ed.sel.length} selected` : `${objs.length} top-level`}</span>}
     >
       {objs.length === 0 ? (
