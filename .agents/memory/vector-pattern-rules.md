@@ -38,3 +38,9 @@ Keep primitive shapes live and parametric until the first actual node drag; then
 **Why:** The user chose direct node editing without a conversion step, while keeping shape-specific controls available until the outline is changed.
 
 **How to apply:** Show generated anchors immediately, but do not discard primitive parameters on selection or pointer-down alone.
+
+Rectangular cropping uses the existing crop centre, starts with equal width and height, and allows users to unlock the dimensions for a rectangle.
+
+**Why:** The user asked for both square and rectangular crop boundaries as an alternative to the circle.
+
+**How to apply:** Keep the crop axis-aligned and preserve its centre while changing dimensions; continue to expose the separate open/closed mode and boundary option.

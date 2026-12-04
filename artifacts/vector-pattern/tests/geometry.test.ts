@@ -10,15 +10,27 @@ const path = (nodes: Node[],closed=false): VectorObject => ({id:'source',name:'S
 const ellipse = (x=10,y=10,width=10,height=10) => primitiveObject({kind:'ellipse',x,y,width,height,sides:6,inner:.5,radius:0});
 const rectangle = (x:number,y:number,width:number,height:number) => primitiveObject({kind:'rectangle',x,y,width,height,sides:4,inner:.5,radius:0});
 const circle = {x:0,y:0,diameter:20,mode:'open' as const,includeBoundary:false,visible:true};
+const rectangleCrop = {x:0,y:0,shape:'rectangle' as const,diameter:20,width:20,height:10,square:false,mode:'open' as const,includeBoundary:false,visible:true};
 const assertInside = (objects:VectorObject[]) => objects.forEach(o => {
   const p=paperPath(o);
   for(let i=0;i<=100;i++) assert.ok(p.getPointAt(p.length*i/100).length <= 10.003);
+});
+const assertInsideRectangle = (objects:VectorObject[], width:number, height:number) => objects.forEach(o => {
+  const p=paperPath(o);
+  for(let i=0;i<=100;i++){
+    const point=p.getPointAt(p.length*i/100);
+    assert.ok(Math.abs(point.x)<=width/2+1e-6&&Math.abs(point.y)<=height/2+1e-6,`${point.x},${point.y} outside rectangle crop`);
+  }
 });
 
 test('unit toggles preserve physical geometry, including 96 SVG pixels/inch', () => {
   for(const u of ['mm','in','px'] as const) for(const mm of [.001,1,25.4,500]) close(fromUnit(toUnit(mm,u),u),mm);
   close(toUnit(25.4,'px'),96);
   const doc=emptyDocument(); doc.objects=[ellipse()];
+  for(const u of ['mm','in','px'] as const){
+    close(fromUnit(toUnit(doc.crop.width!,u),u),30);
+    close(fromUnit(toUnit(doc.crop.height!,u),u),30);
+  }
   const before=JSON.stringify(doc.objects);
   for(const unit of ['mm','in','px'] as const) {doc.unit=unit; svgDocument(doc);assert.equal(JSON.stringify(doc.objects),before);}
 });
@@ -66,8 +78,11 @@ test('invalid and explosive effects fail explicitly before freezing', () => {
 test('history keeps atomic edits, clears redo on new edit, and clones inputs', () => {
   const initial=emptyDocument();let h={past:[],present:initial,future:[]} as Parameters<typeof commit>[0];
   const next=structuredClone(initial);next.objects=[ellipse()];
+  next.crop={...next.crop,shape:'rectangle',width:24,height:12,square:false};
   h=commit(h,next);next.objects=[];assert.equal(h.present.objects.length,1);
+  assert.equal(h.present.crop.shape,'rectangle');assert.equal(h.present.crop.width,24);assert.equal(h.present.crop.height,12);
   assert.equal(h.past.length,1);h=undo(h);assert.equal(h.present.objects.length,0);
+  assert.equal(h.present.crop.shape,'circle');
   h=redo(h);assert.equal(h.present.objects.length,1);h=undo(h);
   h=commit(h,{...h.present,width:60});assert.equal(h.future.length,0);
 });
@@ -76,6 +91,24 @@ test('open crop trims crossing lines to centerlines with no chords/arcs', () => 
   assert.equal(out.length,1);assert.equal(out[0]!.closed,false);assert.equal(out[0]!.nodes.length,2);
   close(out[0]!.nodes[0]!.point.x,-10);close(out[0]!.nodes[1]!.point.x,10);
   assert.equal(pathData(out[0]!).includes('C'),false);assertInside(out);
+});
+test('open rectangle crop trims centerlines at straight edges without connecting fragments', () => {
+  const out=cropObjects([path([node(-20,0),node(20,0)])],rectangleCrop);
+  assert.equal(out.length,1);assert.equal(out[0]!.closed,false);assert.equal(out[0]!.nodes.length,2);
+  close(out[0]!.nodes[0]!.point.x,-10);close(out[0]!.nodes[1]!.point.x,10);
+  assert.equal(pathData(out[0]!).includes('C'),false);assertInsideRectangle(out,20,10);
+  assert.equal(cropObjects([path([node(0,-20),node(0,20)])],rectangleCrop).length,1);
+  assert.equal(cropObjects([path([node(-20,8),node(20,8)])],rectangleCrop).length,0);
+});
+test('open rectangle crop retains contained closed paths and removes outside paths', () => {
+  const inShape=rectangle(-2,-2,4,4),outside=rectangle(20,20,4,4);
+  const out=cropObjects([inShape,outside],rectangleCrop);
+  assert.equal(out.length,1);assert.equal(pathData(out[0]!),pathData(inShape));
+});
+test('square lock keeps a rectangular boundary square even if stored height differs', () => {
+  const square={...rectangleCrop,width:20,height:10,square:true,includeBoundary:true};
+  const boundary=cropObjects([],square);
+  const b=bounds(boundary);close(b.x,-10);close(b.y,-10);close(b.width,20);close(b.height,20);
 });
 test('inside closed paths stay closed; outside/enclosing outlines disappear in open mode', () => {
   const inner=ellipse(-2,-2,4,4),outer=ellipse(-20,-20,40,40);
@@ -111,6 +144,26 @@ test('closed crop adds real boundary curves, handles enclosing/outside/inside co
   const enclosed=cropObjects([rectangle(-30,-30,60,60)],{...closed,includeBoundary:true});
   assert.equal(enclosed.length,1);assertInside(enclosed);
   const inner=ellipse(-2,-2,4,4);assert.equal(cropObjects([inner],closed).length,1);
+});
+test('closed rectangle crop clips closed contours and includes its straight boundary once', () => {
+  const closed={...rectangleCrop,mode:'closed' as const};
+  const overlapping=rectangle(-15,-5,30,10);
+  const clipped=cropObjects([overlapping],closed);
+  assert.equal(clipped.length,1);assert.ok(clipped[0]!.closed);
+  const b=bounds(clipped);close(b.x,-10);close(b.y,-5);close(b.width,20);close(b.height,10);
+  assertInsideRectangle(clipped,20,10);
+  const withBoundary=cropObjects([overlapping],{...closed,includeBoundary:true});
+  assert.equal(withBoundary.length,1,'an intersection matching the rectangle boundary is not duplicated');
+  const inner=cropObjects([rectangle(-2,-2,4,4)],{...closed,includeBoundary:true});
+  assert.equal(inner.length,2,'a separate rectangle boundary is included when requested');
+  const svg=svgDocument({...emptyDocument(),objects:inner});
+  assert.equal((svg.match(/<path /g)??[]).length,2);
+  assertInsideRectangle(inner,20,10);
+});
+test('closed rectangle crop rejects open sources atomically', () => {
+  const source=path([node(-20,0),node(20,0)]),before=JSON.stringify(source);
+  assert.throws(()=>cropObjects([source],{...rectangleCrop,mode:'closed'}),/open source/);
+  assert.equal(JSON.stringify(source),before);
 });
 test('unsupported open/self-intersecting closed topology reports without changing source', () => {
   const o=path([node(-20,0),node(20,0)]);const original=JSON.stringify(o);

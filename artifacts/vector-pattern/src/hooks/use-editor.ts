@@ -179,11 +179,21 @@ export function useEditor() {
         const evaluated = evaluate(base.objects);
         const res = cropObjects(evaluated, base.crop);
         n = res.length;
-        if (!res.length) throw new Error('Crop produced no geometry. Move the circle guide over the pattern.');
-        const group: VectorObject = { id, name: `Cropped Ø${+base.crop.diameter.toFixed(3)} mm`, visible: true, nodes: [], closed: false, children: res };
+        if (!res.length) throw new Error('Crop produced no geometry. Move the crop guide over the pattern.');
+        const shape = base.crop.shape ?? 'circle';
+        const cropWidth = base.crop.width ?? base.crop.diameter;
+        const cropHeight = (base.crop.square ?? true) ? cropWidth : base.crop.height ?? base.crop.diameter;
+        const sizeLabel = shape === 'circle'
+          ? `Ø${+base.crop.diameter.toFixed(3)} mm`
+          : `${+cropWidth.toFixed(3)} × ${+cropHeight.toFixed(3)} mm`;
+        const group: VectorObject = { id, name: `Cropped ${sizeLabel}`, visible: true, nodes: [], closed: false, children: res };
         return setObjects([...retainHiddenSubtrees(base.objects), group]);
       });
-      if (ok) { setSelection([id]); notify('ok', `Cropped ${base.crop.mode} to the circle: ${n} paths${base.crop.includeBoundary ? ' including the boundary' : ''}. Undo restores the editable sources.`); }
+      if (ok) {
+        setSelection([id]);
+        const shape = base.crop.shape ?? 'circle';
+        notify('ok', `Cropped ${base.crop.mode} to the ${shape}: ${n} paths${base.crop.includeBoundary ? ' including the boundary' : ''}. Undo restores the editable sources.`);
+      }
     },
     exportSvg: () => {
       try {

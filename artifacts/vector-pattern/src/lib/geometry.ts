@@ -178,9 +178,15 @@ export function expandObjects(objects: VectorObject[]): VectorObject[] {
 function flattenPathItem(item: paper.PathItem): paper.Path[] {
   return item instanceof scope.Path ? [item] : (item.children ?? []).flatMap(c => flattenPathItem(c as paper.PathItem));
 }
-function inside(p: paper.Point, c: Document['crop']) { return p.getDistance(new scope.Point(c.x,c.y)) <= c.diameter / 2 + 1e-7; }
-function openTrim(source: paper.Path, circle: paper.Path, crop: Document['crop']): paper.Path[] {
-  const crossings = source.getIntersections(circle);
+function inside(p: paper.Point, crop: Document['crop']) {
+  if (crop.shape === 'rectangle') {
+    const width = crop.width ?? crop.diameter, height = (crop.square ?? true) ? width : crop.height ?? crop.diameter;
+    return Math.abs(p.x - crop.x) <= width / 2 + 1e-7 && Math.abs(p.y - crop.y) <= height / 2 + 1e-7;
+  }
+  return p.getDistance(new scope.Point(crop.x,crop.y)) <= crop.diameter / 2 + 1e-7;
+}
+function openTrim(source: paper.Path, boundary: paper.Path, crop: Document['crop']): paper.Path[] {
+  const crossings = source.getIntersections(boundary);
   if (!crossings.length) return inside(source.getPointAt(source.length / 2), crop) ? [source] : [];
   // Split each original cubic at exact intersection times. Curve.getPart uses
   // de Casteljau subdivision; no polyline approximation or added crop arcs.
@@ -215,19 +221,29 @@ function openTrim(source: paper.Path, circle: paper.Path, crop: Document['crop']
   return paths;
 }
 export function cropObjects(objects: VectorObject[], crop: Document['crop']): VectorObject[] {
-  if (![crop.x,crop.y,crop.diameter].every(Number.isFinite) || crop.diameter <= 0) throw new Error('Crop diameter must be greater than zero.');
-  const circle = new scope.Path.Circle({ center: [crop.x,crop.y], radius: crop.diameter / 2, insert: false });
+  const shape = crop.shape ?? 'circle';
+  const cropWidth = crop.width ?? crop.diameter;
+  const cropHeight = (crop.square ?? true) ? cropWidth : crop.height ?? crop.diameter;
+  if (![crop.x,crop.y].every(Number.isFinite)) throw new Error('Crop centre must be finite.');
+  if (shape === 'circle' && (!Number.isFinite(crop.diameter) || crop.diameter <= 0)) throw new Error('Crop diameter must be greater than zero.');
+  if (shape === 'rectangle' && ![cropWidth,cropHeight].every(v => Number.isFinite(v) && v > 0)) {
+    throw new Error('Crop width and height must be greater than zero.');
+  }
+  if (shape !== 'circle' && shape !== 'rectangle') throw new Error('Crop shape must be a circle or rectangle.');
+  const boundary = shape === 'circle'
+    ? new scope.Path.Circle({ center: [crop.x,crop.y], radius: crop.diameter / 2, insert: false })
+    : new scope.Path.Rectangle({ rectangle: new scope.Rectangle(crop.x - cropWidth / 2, crop.y - cropHeight / 2, cropWidth, cropHeight), insert: false });
   const output: paper.Path[] = [];
   for (const o of evaluate(objects)) {
     const source = paperPath(o);
     if (source.length < 1e-9) continue;
-    if (crop.mode === 'open') output.push(...openTrim(source, circle, crop));
+    if (crop.mode === 'open') output.push(...openTrim(source, boundary, crop));
     else {
-      const openPieces = openTrim(source, circle, crop);
+      const openPieces = openTrim(source, boundary, crop);
       if (!openPieces.length && !source.closed) continue;
       if (!source.closed) throw new Error('Closed Paths cannot crop open source paths. Use Open Paths, or close the source explicitly first. No changes were made.');
       if (source.getIntersections().length) throw new Error('Closed Paths does not support self-intersecting contours. Use Open Paths. No changes were made.');
-      const intersection = source.intersect(circle, { insert: false, trace: true });
+      const intersection = source.intersect(boundary, { insert: false, trace: true });
       const paths = flattenPathItem(intersection).filter(p => p.length > 1e-8);
       if (paths.some(p => !p.closed || p.getIntersections().length)) throw new Error('Closed crop produced ambiguous topology. Use Open Paths. No changes were made.');
       output.push(...paths);
@@ -236,8 +252,8 @@ export function cropObjects(objects: VectorObject[], crop: Document['crop']): Ve
   // Include the exact boundary once, even if a closed enclosing contour
   // already produced that same circle during intersection.
   if (crop.includeBoundary) {
-    const existing = output.filter(p => p.closed && p.compare(circle));
-    if (!existing.length) output.push(circle);
+    const existing = output.filter(p => p.closed && p.compare(boundary));
+    if (!existing.length) output.push(boundary);
     else for (const duplicate of existing.slice(1)) output.splice(output.indexOf(duplicate), 1);
   }
   return output.map((p,i) => fromPath(p, `Cropped path ${i + 1}`));

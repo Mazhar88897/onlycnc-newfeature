@@ -14,6 +14,7 @@ import { Btn, Hint, NumField, Section, Segmented, SliderField, Toggle } from '@/
 const digitsFor = (u: Unit) => (u === 'in' ? 4 : u === 'px' ? 2 : 3);
 const stepFor = (u: Unit) => (u === 'in' ? 0.01 : u === 'px' ? 1 : 0.1);
 const LIM = COORD_LIMIT;
+const CropShapeControl = Segmented<'circle' | 'rectangle'>;
 
 function useLen(unit: Unit) {
   return (label: string, mm: number, onMM: (v: number) => void, testId: string, opts?: { min?: number; max?: number }) => (
@@ -336,24 +337,40 @@ function ReflectBtn({ on, onClick, children, testId }: { on: boolean; onClick: (
 /* ---------------- Crop ---------------- */
 export function CropPanel({ ed }: { ed: EditorApi }) {
   const c = ed.doc.crop;
+  const shape = c.shape ?? 'circle';
+  const square = c.square ?? true;
   const len = useLen(ed.doc.unit);
+  const width = c.width ?? c.diameter;
+  const height = square ? width : c.height ?? c.diameter;
   return (
-    <Section title="Circle guide & crop" testId="panel-crop">
-      <Toggle label="Show circle guide" checked={c.visible} onChange={(v) => ed.actions.setCrop({ visible: v })} testId="toggle-guide-visible" />
+    <Section title="Crop guide & crop" testId="panel-crop">
+      <CropShapeControl
+        testId="toggle-crop-shape"
+        value={shape}
+        onChange={(next) => ed.actions.setCrop({ shape: next, width, height, square })}
+        options={[{ value: 'circle', label: 'Circle' }, { value: 'rectangle', label: 'Square / rectangle' }]}
+      />
+      <Toggle label="Show crop guide" checked={c.visible} onChange={(v) => ed.actions.setCrop({ visible: v })} testId="toggle-guide-visible" />
       <div className="grid grid-cols-3 gap-2">
         {len('Centre X', c.x, (v) => ed.actions.setCrop({ x: v }), 'input-crop-x')}
         {len('Centre Y', c.y, (v) => ed.actions.setCrop({ y: v }), 'input-crop-y')}
-        {len('Diameter', c.diameter, (v) => ed.actions.setCrop({ diameter: v }), 'input-crop-diameter', { min: 0.01, max: 100000 })}
+        {shape === 'circle'
+          ? len('Diameter', c.diameter, (v) => ed.actions.setCrop({ diameter: v }), 'input-crop-diameter', { min: 0.01, max: 100000 })
+          : <div className="col-span-3 grid grid-cols-2 gap-2">
+              {len('Width', width, (v) => ed.actions.setCrop(square ? { width: v, height: v } : { width: v }), 'input-crop-width', { min: 0.01, max: 100000 })}
+              {len('Height', height, (v) => ed.actions.setCrop(square ? { width: v, height: v } : { height: v }), 'input-crop-height', { min: 0.01, max: 100000 })}
+            </div>}
       </div>
+      {shape === 'rectangle' && <Toggle label="Keep width and height equal" checked={square} onChange={(v) => ed.actions.setCrop(v ? { square: true, height: width } : { square: false })} testId="toggle-crop-square" />}
       <button type="button" data-testid="button-center-guide" onClick={() => ed.actions.setCrop({ x: ed.doc.width / 2, y: ed.doc.height / 2 })} className="text-[11px] text-[#00d2ca] underline underline-offset-2">Centre on work area</button>
       <Segmented testId="toggle-crop-mode" value={c.mode} onChange={(m) => ed.actions.setCrop({ mode: m })} options={[{ value: 'open', label: 'Open (trim lines)' }, { value: 'closed', label: 'Closed (shapes)' }]} />
       {c.mode === 'open'
-        ? <Hint label="Open crop notes">Open: every path is cut at the circle and outside pieces are discarded. Works for any topology.</Hint>
+        ? <Hint label="Open crop notes">Open: every path is trimmed to the {shape} boundary and outside pieces are discarded. Works for any topology.</Hint>
         : <div className="space-y-1">
-            <p className="text-[10.5px] text-[#f0b04a]">Closed crop adds boundary cutting arcs.</p>
-            <Hint tone="warn" label="Closed crop warning">Closed mode adds cutting arcs along the circle boundary. Open paths and self-intersecting contours are rejected as a whole; nothing is changed if any fail.</Hint>
+            <p className="text-[10.5px] text-[#f0b04a]">Closed crop adds boundary cutting {shape === 'circle' ? 'arcs' : 'edges'}.</p>
+            <Hint tone="warn" label="Closed crop warning">Closed mode adds cutting {shape === 'circle' ? 'arcs along the circle' : 'edges along the rectangle'} boundary. Open paths and self-intersecting contours are rejected as a whole; nothing is changed if any fail.</Hint>
           </div>}
-      <Toggle label="Include boundary circle" checked={c.includeBoundary} onChange={(v) => ed.actions.setCrop({ includeBoundary: v })} testId="toggle-include-boundary" />
+      <Toggle label={`Include boundary ${shape === 'circle' ? 'circle' : 'rectangle'}`} checked={c.includeBoundary} onChange={(v) => ed.actions.setCrop({ includeBoundary: v })} testId="toggle-include-boundary" />
       <Btn testId="button-crop" tone="teal" className="w-full" disabled={!ed.doc.objects.some((o) => o.visible)} onClick={ed.actions.crop}><Crop className="h-3.5 w-3.5" /> Crop all visible objects</Btn>
       <Hint label="Crop & undo notes">Crops evaluated geometry, live copies included. Hidden layers are left untouched. Undo restores editable sources.</Hint>
     </Section>

@@ -18,7 +18,7 @@ type Drag =
   | { kind: 'rotate'; base: Document; c: XY; a0: number; ids: string[]; doc?: Document }
   | { kind: 'draw'; base: Document; start: XY; id: string; doc?: Document }
   | { kind: 'node'; base: Document; id: string; index: number; part: 'p' | 'i' | 'o'; start: XY; doc?: Document }
-  | { kind: 'guide'; base: Document; part: 'c' | 'e'; off: XY; doc?: Document }
+  | { kind: 'guide'; base: Document; part: 'c' | 'diameter' | 'width' | 'height'; off: XY; doc?: Document }
   | { kind: 'pen'; index: number };
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
@@ -161,7 +161,7 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
     if (e.button !== 0) return;
     svgRef.current!.setPointerCapture(e.pointerId);
     const handle = t.getAttribute('data-handle');
-    const guide = t.getAttribute('data-guide') as 'c' | 'e' | null;
+    const guide = t.getAttribute('data-guide') as 'c' | 'diameter' | 'width' | 'height' | null;
     const node = t.getAttribute('data-node');
     const objId = t.getAttribute('data-obj');
 
@@ -291,7 +291,14 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
       if (d.kind === 'guide') {
         const c = d.base.crop;
         if (d.part === 'c') d.doc = { ...d.base, crop: { ...c, x: snap(p.x - d.off.x), y: snap(p.y - d.off.y) } };
-        else d.doc = { ...d.base, crop: { ...c, diameter: Math.max(0.1, snap(2 * Math.hypot(p.x - c.x, p.y - c.y))) } };
+        else if (d.part === 'diameter') d.doc = { ...d.base, crop: { ...c, diameter: Math.max(0.1, snap(2 * Math.hypot(p.x - c.x, p.y - c.y))) } };
+        else if (d.part === 'width') {
+          const width = Math.max(0.1, snap(2 * Math.abs(p.x - c.x)));
+          d.doc = { ...d.base, crop: { ...c, width, ...((c.square ?? true) ? { height: width } : {}) } };
+        } else {
+          const height = Math.max(0.1, snap(2 * Math.abs(p.y - c.y)));
+          d.doc = { ...d.base, crop: { ...c, height, ...((c.square ?? true) ? { width: height } : {}) } };
+        }
         ed.preview(d.doc);
       }
     } catch (err) {
@@ -319,6 +326,11 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
   const lastPen = pen[pen.length - 1];
   const nearStart = firstPen && cursor && pen.length >= 2 && Math.hypot(X(firstPen.point.x) - X(cursor.x), Y(firstPen.point.y) - Y(cursor.y)) < 10;
   const crop = doc.crop;
+  const cropShape = crop.shape ?? 'circle';
+  const cropSquare = crop.square ?? true;
+  const cropWidth = crop.width ?? crop.diameter;
+  const cropHeight = cropSquare ? cropWidth : crop.height ?? crop.diameter;
+  const cropTop = cropShape === 'circle' ? crop.y - crop.diameter / 2 : crop.y - cropHeight / 2;
 
   return (
     <div ref={wrapRef} className="absolute inset-0 canvas-dots overflow-hidden">
@@ -373,9 +385,13 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
         {/* circle guide */}
         {crop.visible && (
           <g>
-            <circle cx={X(crop.x)} cy={Y(crop.y)} r={(crop.diameter / 2) * s} fill="none" stroke={TEAL} strokeWidth={1.25} strokeDasharray="6 4" className="march" pointerEvents="none" />
-            <text x={X(crop.x)} y={Y(crop.y - crop.diameter / 2) - 6} textAnchor="middle" fontSize={10} fontFamily="JetBrains Mono" fill="#00897f" pointerEvents="none">
-              Ø {toUnit(crop.diameter, doc.unit).toFixed(doc.unit === 'in' ? 4 : 2)} {doc.unit}
+            {cropShape === 'circle'
+              ? <circle cx={X(crop.x)} cy={Y(crop.y)} r={(crop.diameter / 2) * s} fill="none" stroke={TEAL} strokeWidth={1.25} strokeDasharray="6 4" className="march" pointerEvents="none" />
+              : <rect x={X(crop.x - cropWidth / 2)} y={Y(crop.y - cropHeight / 2)} width={cropWidth * s} height={cropHeight * s} fill="none" stroke={TEAL} strokeWidth={1.25} strokeDasharray="6 4" className="march" pointerEvents="none" />}
+            <text x={X(crop.x)} y={Y(cropTop) - 6} textAnchor="middle" fontSize={10} fontFamily="JetBrains Mono" fill="#00897f" pointerEvents="none">
+              {cropShape === 'circle'
+                ? `Ø ${toUnit(crop.diameter, doc.unit).toFixed(doc.unit === 'in' ? 4 : 2)} ${doc.unit}`
+                : `${toUnit(cropWidth, doc.unit).toFixed(doc.unit === 'in' ? 3 : 1)} × ${toUnit(cropHeight, doc.unit).toFixed(doc.unit === 'in' ? 3 : 1)} ${doc.unit}`}
             </text>
             {tool === 'select' && (
               <>
@@ -383,7 +399,12 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
                   <circle data-guide="c" cx={X(crop.x)} cy={Y(crop.y)} r={7} fill="rgba(0,185,179,.12)" stroke={TEAL} strokeWidth={1} style={{ cursor: 'move' }} />
                   <path d={`M${X(crop.x) - 4} ${Y(crop.y)}h8M${X(crop.x)} ${Y(crop.y) - 4}v8`} stroke={TEAL} pointerEvents="none" />
                 </g>
-                <rect data-guide="e" data-testid="handle-guide-edge" x={X(crop.x + crop.diameter / 2) - 5} y={Y(crop.y) - 5} width={10} height={10} fill="#0d1216" stroke={TEAL} strokeWidth={1.5} style={{ cursor: 'ew-resize' }} />
+                {cropShape === 'circle'
+                  ? <rect data-guide="diameter" data-testid="handle-guide-edge" x={X(crop.x + crop.diameter / 2) - 5} y={Y(crop.y) - 5} width={10} height={10} fill="#0d1216" stroke={TEAL} strokeWidth={1.5} style={{ cursor: 'ew-resize' }} />
+                  : <>
+                      <rect data-guide="width" data-testid="handle-guide-width" x={X(crop.x + cropWidth / 2) - 5} y={Y(crop.y) - 5} width={10} height={10} fill="#0d1216" stroke={TEAL} strokeWidth={1.5} style={{ cursor: 'ew-resize' }} />
+                      <rect data-guide="height" data-testid="handle-guide-height" x={X(crop.x) - 5} y={Y(crop.y + cropHeight / 2) - 5} width={10} height={10} fill="#0d1216" stroke={TEAL} strokeWidth={1.5} style={{ cursor: 'ns-resize' }} />
+                    </>}
               </>
             )}
           </g>
