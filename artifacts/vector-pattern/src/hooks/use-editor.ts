@@ -195,6 +195,16 @@ export function useEditor() {
         notify('ok', `Cropped ${base.crop.mode} to the ${shape}: ${n} paths${base.crop.includeBoundary ? ' including the boundary' : ''}. Undo restores the editable sources.`);
       }
     },
+    importObjects: (objects: VectorObject[], successMessage: string) => {
+      if (!objects.length) {
+        notify('warn', 'The selected file did not contain any editable paths.');
+        return false;
+      }
+      const ids = objects.map((object) => object.id);
+      const ok = tryApply(() => ({ ...base, objects: [...base.objects, ...objects] }), successMessage);
+      if (ok) setSelection(ids);
+      return ok;
+    },
     exportSvg: () => {
       try {
         const svg = svgDocument(base);

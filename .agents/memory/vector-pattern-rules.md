@@ -44,3 +44,9 @@ Rectangular cropping uses the existing crop centre, starts with equal width and 
 **Why:** The user asked for both square and rectangular crop boundaries as an alternative to the circle.
 
 **How to apply:** Keep the crop axis-aligned and preserve its centre while changing dimensions; continue to expose the separate open/closed mode and boundary option.
+
+Vector-file import supports plain SVG and 2D DXF; EPS and Illustrator AI stay explicitly unsupported unless a small, reliable, license-compatible parser becomes available.
+
+**Why:** Reliable EPS conversion adds a large copyleft runtime dependency, while AI files vary and only some contain extractable PDF-compatible vector data.
+
+**How to apply:** Prefer editable source paths, preserve physical scale and curves, and give a clear SVG/DXF export path whenever a file or construct cannot be represented faithfully.

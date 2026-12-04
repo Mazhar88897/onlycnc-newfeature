@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, Hand, Hexagon, HelpCircle, Info, Maximize, Minus, MousePointer2,
+  AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, FileUp, Hand, Hexagon, HelpCircle, Info, Maximize, Minus, MousePointer2,
   PenTool, Plus, Redo2, Sparkles, Spline, Square, Star, Triangle, Undo2,
 } from 'lucide-react';
 import { toUnit, type XY } from '@/lib/model';
@@ -12,6 +12,7 @@ import { CropPanel, DocumentPanel, EffectPanel, LayersPanel, ObjectPanel } from 
 import { AlignmentPanel } from '@/components/alignment-panel';
 import { HelpDialog } from '@/components/help-dialog';
 import { Btn, Segmented, Wordmark } from '@/components/ui-kit';
+import { importVectorText, MAX_VECTOR_FILE_BYTES } from '@/lib/import-vector';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -36,7 +37,9 @@ export default function EditorPage() {
   const [fitKey, setFitKey] = useState(0);
   const [help, setHelp] = useState(false);
   const [cursor, setCursor] = useState<XY | null>(null);
+  const [importing, setImporting] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const unit = ed.doc.unit;
   const empty = ed.doc.objects.length === 0 && !ed.draft;
 
@@ -54,6 +57,38 @@ export default function EditorPage() {
   edRef.current = ed;
   const gridRef = useRef(grid);
   gridRef.current = grid;
+  const importFile = async (file: File) => {
+    if (importing) return;
+    if (file.size > MAX_VECTOR_FILE_BYTES) {
+      edRef.current.notify('err', 'Vector files must be 10 MB or smaller. The workspace was not changed.');
+      return;
+    }
+    const extension = file.name.split('.').at(-1)?.toLowerCase();
+    if (extension === 'eps' || extension === 'ai') {
+      edRef.current.notify('err', `${extension.toUpperCase()} files are not supported yet. Export or save the artwork as SVG or DXF, then import that file.`);
+      return;
+    }
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const source = edRef.current.doc;
+      const result = await importVectorText(file.name, text, source.unit, { width: source.width, height: source.height });
+      const current = edRef.current;
+      const digits = current.doc.unit === 'in' ? 3 : current.doc.unit === 'px' ? 1 : 2;
+      const width = toUnit(result.sourceSizeMm.width, current.doc.unit).toFixed(digits);
+      const height = toUnit(result.sourceSizeMm.height, current.doc.unit).toFixed(digits);
+      const assumption = result.assumedUnits ? ` DXF had no unit setting; assumed ${result.assumedUnits}.` : ` Source units: ${result.sourceUnits}.`;
+      current.actions.importObjects(
+        result.objects,
+        `Imported ${result.objects.length} editable paths from ${file.name} (${width} × ${height} ${current.doc.unit}). Original scale kept; artwork centred in the work area.${assumption}`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The vector file could not be imported.';
+      edRef.current.notify('err', `${message} The workspace was not changed.`);
+    } finally {
+      setImporting(false);
+    }
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -81,12 +116,13 @@ export default function EditorPage() {
       if (k === '=' || k === '+') { zoomBy(1.25); return; }
       if (k === '-') { zoomBy(0.8); return; }
       if (k === '?') { setHelp(true); return; }
+      if (k === 'i' && !importing) { importInputRef.current?.click(); return; }
       const found = TOOLS.find((x) => x.key.toLowerCase() === k);
       if (found) setTool(found.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool, zoomBy]);
+  }, [tool, zoomBy, importing]);
 
   const st = ed.status;
   const fmt = (mm: number) => toUnit(mm, unit).toFixed(unit === 'in' ? 3 : unit === 'px' ? 1 : 2);
@@ -136,6 +172,20 @@ export default function EditorPage() {
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         {/* tool rail */}
         <nav aria-label="Tools" className="shrink-0 flex lg:flex-col gap-1 p-1.5 overflow-x-auto thin-scroll border-b lg:border-b-0 lg:border-r border-[#262c35] bg-[#101317]">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".svg,.dxf,.eps,.ai"
+            disabled={importing}
+            className="sr-only"
+            aria-label="Choose an SVG or DXF file to import"
+            data-testid="input-import-vector"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) void importFile(file);
+              event.currentTarget.value = '';
+            }}
+          />
           {TOOLS.map((t, i) => (
             <div key={t.id} className="contents">
               {(i === 3 || i === 8) && <span className="shrink-0 w-px h-8 lg:h-px lg:w-8 bg-[#262c35] mx-0.5 lg:my-1 self-center" />}
@@ -154,6 +204,19 @@ export default function EditorPage() {
               </button>
             </div>
           ))}
+          <span aria-hidden="true" className="shrink-0 w-px h-8 lg:h-px lg:w-8 bg-[#262c35] mx-0.5 lg:my-1 self-center" />
+          <button
+            type="button"
+            data-testid="tool-import-vector"
+            aria-label="Import vector artwork (I)"
+            title="Import SVG or DXF. EPS and AI must be exported as SVG or DXF."
+            disabled={importing}
+            onClick={() => importInputRef.current?.click()}
+            className="relative h-9 w-9 shrink-0 grid place-items-center rounded-[2px] border border-transparent text-[#8b98a5] hover:text-[#e3e9ee] hover:border-[#262c35] transition-colors disabled:opacity-40"
+          >
+            <FileUp className="h-4 w-4" />
+            <span className="absolute bottom-[1px] right-[3px] font-mono text-[8px] text-[#4b5662]">{importing ? '…' : 'I'}</span>
+          </button>
         </nav>
 
         {/* workspace */}
