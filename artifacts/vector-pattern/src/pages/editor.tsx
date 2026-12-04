@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, FileUp, Hand, Hexagon, HelpCircle, Info, Maximize, Minus, MousePointer2,
-  PenTool, Plus, Redo2, Sparkles, Spline, Square, Star, Triangle, Undo2,
+  PenTool, Plus, Redo2, Sparkles, Spline, Square, Star, Triangle, Undo2, X,
 } from 'lucide-react';
 import { toUnit, type XY } from '@/lib/model';
 import type { Tool } from '@/lib/editor';
@@ -36,6 +36,7 @@ export default function EditorPage() {
   const [grid, setGrid] = useState<GridState>({ size: 1, show: true, snap: false });
   const [fitKey, setFitKey] = useState(0);
   const [help, setHelp] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [cursor, setCursor] = useState<XY | null>(null);
   const [importing, setImporting] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
@@ -223,7 +224,7 @@ export default function EditorPage() {
         <main className="relative flex-none lg:flex-1 min-w-0 min-h-[420px] lg:min-h-0 flex flex-col h-[62dvh] lg:h-auto">
           <div ref={wsRef} className="relative flex-1 min-h-0">
             <Workspace ed={ed} tool={tool} view={view} setView={setView} grid={grid} fitKey={fitKey} onCursor={setCursor} />
-            {empty && tool === 'select' && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} />}
+            {empty && tool === 'select' && !onboardingDismissed && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} onDismiss={() => setOnboardingDismissed(true)} />}
             <div className="absolute right-3 bottom-3 flex items-center border border-[#262c35] bg-[#101317]/95 rounded-[2px]">
               <button data-testid="button-zoom-out" aria-label="Zoom out" onClick={() => zoomBy(0.8)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Minus className="h-3.5 w-3.5" /></button>
               <span data-testid="text-zoom" className="w-14 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round((view.s / (96 / 25.4)) * 100)}%</span>
@@ -259,14 +260,28 @@ export default function EditorPage() {
   );
 }
 
-function Onboarding({ onExample, onDraw, onHelp }: { onExample: () => void; onDraw: () => void; onHelp: () => void }) {
+function Onboarding({ onExample, onDraw, onHelp, onDismiss }: { onExample: () => void; onDraw: () => void; onHelp: () => void; onDismiss: () => void }) {
   const steps = ['Draw', 'Repeat', 'Expand', 'Crop', 'Export'];
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center px-3">
       <div data-testid="panel-onboarding" className="panel-in pointer-events-auto w-full max-w-[460px] border border-[#262c35] bg-[#101317]/97 rounded-[3px] shadow-[0_18px_40px_-18px_rgba(0,0,0,.8)]">
         <div className="px-4 pt-3.5 pb-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#00b9b3]">Empty workspace</div>
-          <h2 className="mt-1 text-[15px] font-semibold text-[#f1f5f8]">Build a coin pattern from one shape.</h2>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#00b9b3]">Empty workspace</div>
+              <h2 className="mt-1 text-[15px] font-semibold text-[#f1f5f8]">Build a coin pattern from one shape.</h2>
+            </div>
+            <button
+              type="button"
+              data-testid="button-close-onboarding"
+              aria-label="Close empty workspace guide"
+              title="Close guide"
+              onClick={onDismiss}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-[2px] border border-transparent text-[#7d8b9a] transition-colors hover:border-[#262c35] hover:bg-[#1a2028] hover:text-[#f1f5f8]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <ol className="mt-3 flex items-center gap-1 font-mono text-[10.5px] text-[#7d8b9a]">
             {steps.map((s, i) => (
               <li key={s} className="flex items-center gap-1">
