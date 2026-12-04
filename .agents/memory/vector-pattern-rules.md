@@ -26,3 +26,9 @@ Tool explanations belong in pop-out help boxes, while short warnings about added
 **Why:** The user requested cleaner tool notes, but hiding every indication that an operation creates new cutting lines would undermine the CNC crop safety requirement.
 
 **How to apply:** Collapse explanatory detail, not errors or the essential closed-crop warning.
+
+For a single closed shape, the centre pivot and object rotation axis use the outline's area centroid, not its bounding-box midpoint. Multiple selections and groups retain their existing bounds-centred behavior.
+
+**Why:** The user noted that odd-sided stars and polygons can have an off-centre silhouette within their bounds, making the default centre pivot visually wrong.
+
+**How to apply:** Compute the closed path's Bézier area centroid for shape centres; keep selection geometry and multi-object group transforms bounds-based.

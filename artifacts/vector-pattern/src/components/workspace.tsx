@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { bounds, evaluate, pathData, primitiveObject } from '@/lib/geometry';
+import { bounds, centerOfObject, evaluate, pathData, primitiveObject } from '@/lib/geometry';
 import { toUnit, uid, type Document, type Node, type Primitive, type XY } from '@/lib/model';
 import {
   findObj, isPrimitiveTool, KIND_LABEL, leaves, nodesPath, primitiveDefaults, rootSelection, topAncestor, transformSelection, updateObj,
@@ -127,6 +127,14 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
     if (!roots.length) return null;
     try { const b = bounds(roots.map((id) => findObj(doc.objects, id)!)); return Number.isFinite(b.x) ? b : null; } catch { return null; }
   }, [roots, doc.objects]);
+  const selCenter = useMemo(() => {
+    if (!selBox) return null;
+    if (roots.length === 1) {
+      const object = findObj(doc.objects, roots[0]!);
+      if (object) return centerOfObject(object);
+    }
+    return { x: selBox.x + selBox.width / 2, y: selBox.y + selBox.height / 2 };
+  }, [roots, doc.objects, selBox]);
 
   const { s, ox, oy } = view;
   const X = (x: number) => x * s + ox;
@@ -177,7 +185,7 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
     if (tool === 'select') {
       if (handle && selBox) {
         if (handle === 'rot') {
-          const c = { x: selBox.x + selBox.width / 2, y: selBox.y + selBox.height / 2 };
+          const c = selCenter ?? { x: selBox.x + selBox.width / 2, y: selBox.y + selBox.height / 2 };
           drag.current = { kind: 'rotate', base, c, a0: Math.atan2(p.y - c.y, p.x - c.x), ids: roots };
         } else drag.current = { kind: 'resize', base, handle, b: selBox, ids: roots };
         return;
@@ -395,6 +403,12 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
         {/* selection frame */}
         {tool === 'select' && selBox && (
           <g>
+            {roots.length === 1 && findObj(doc.objects, roots[0]!)?.primitive && selCenter && (
+              <g pointerEvents="none" data-testid="selection-visual-centre">
+                <circle cx={X(selCenter.x)} cy={Y(selCenter.y)} r={3.5} fill="#ffffff" stroke={TEAL} strokeWidth={1.5} />
+                <path d={`M${X(selCenter.x) - 5} ${Y(selCenter.y)}h10M${X(selCenter.x)} ${Y(selCenter.y) - 5}v10`} stroke={TEAL} strokeWidth={1} />
+              </g>
+            )}
             <rect x={X(selBox.x)} y={Y(selBox.y)} width={selBox.width * s} height={selBox.height * s} fill="none" stroke={TEAL} strokeWidth={1} strokeDasharray="3 3" pointerEvents="none" />
             <line x1={X(selBox.x + selBox.width / 2)} y1={Y(selBox.y)} x2={X(selBox.x + selBox.width / 2)} y2={Y(selBox.y) - 22} stroke={TEAL} pointerEvents="none" />
             <circle data-handle="rot" data-testid="handle-rotate" cx={X(selBox.x + selBox.width / 2)} cy={Y(selBox.y) - 26} r={5} fill="#0d1216" stroke={TEAL} strokeWidth={1.5} style={{ cursor: 'grab' }} />

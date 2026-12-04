@@ -69,6 +69,42 @@ export function bounds(objects: VectorObject[]): { x: number; y: number; width: 
   for (const o of paths) { const r = paperPath(o).bounds; b = b ? b.unite(r) : r; }
   return b ? { x: b.x, y: b.y, width: b.width, height: b.height } : { x: 0, y: 0, width: 0, height: 0 };
 }
+/** Area centroid for one closed Bézier path; open paths and groups use their bounds centre. */
+export function centerOfObject(o: VectorObject): XY {
+  const b = bounds([o]);
+  if (o.children || !o.closed || o.nodes.length < 3) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+
+  // Five-point Gauss-Legendre integrates the cubic Green's-theorem centroid
+  // expressions exactly (their polynomial degree is at most eight).
+  const points = [0, -0.5384693101056831, 0.5384693101056831, -0.906179845938664, 0.906179845938664];
+  const weights = [0.5688888888888889, 0.4786286704993665, 0.4786286704993665, 0.2369268850561891, 0.2369268850561891];
+  let twiceArea = 0, x2dy = 0, y2dx = 0;
+  for (let i = 0; i < o.nodes.length; i++) {
+    const a = o.nodes[i]!, bNode = o.nodes[(i + 1) % o.nodes.length]!;
+    const p0 = a.point, p1 = { x: p0.x + a.handleOut.x, y: p0.y + a.handleOut.y };
+    const p3 = bNode.point, p2 = { x: p3.x + bNode.handleIn.x, y: p3.y + bNode.handleIn.y };
+    for (let j = 0; j < points.length; j++) {
+      const t = (points[j]! + 1) / 2, u = 1 - t, w = weights[j]! / 2;
+      const x = u ** 3 * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t ** 3 * p3.x;
+      const y = u ** 3 * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t ** 3 * p3.y;
+      const dx = 3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x);
+      const dy = 3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y);
+      twiceArea += (x * dy - y * dx) * w;
+      x2dy += x * x * dy * w;
+      y2dx += y * y * dx * w;
+    }
+  }
+  if (!Number.isFinite(twiceArea) || Math.abs(twiceArea) < 1e-12) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  const center = { x: x2dy / twiceArea, y: -y2dx / twiceArea };
+  return Number.isFinite(center.x) && Number.isFinite(center.y)
+    ? center
+    : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+function centerOfObjects(objects: VectorObject[]): XY {
+  if (objects.length === 1) return centerOfObject(objects[0]!);
+  const b = bounds(objects);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
 export type Transform = { translateX?: number; translateY?: number; scaleX?: number; scaleY?: number; angle?: number; pivot?: XY };
 function transformMatrix(t: Transform, defaultPivot: XY): paper.Matrix {
   const pivot = pt(t.pivot ?? defaultPivot);
@@ -86,8 +122,7 @@ function mapMatrix(objects: VectorObject[], m: paper.Matrix): VectorObject[] {
   });
 }
 export function transformObjects(objects: VectorObject[], t: Transform): VectorObject[] {
-  const b = bounds(objects);
-  return mapMatrix(objects, transformMatrix(t, { x: b.x + b.width / 2, y: b.y + b.height / 2 }));
+  return mapMatrix(objects, transformMatrix(t, centerOfObjects(objects)));
 }
 const MAX_PATHS = 12000;
 const MAX_NODES = 150000;
@@ -106,7 +141,9 @@ export function evaluate(objects: VectorObject[]): VectorObject[] {
       if (e?.visible && (Math.abs(e.scaleX) < .01 || Math.abs(e.scaleY) < .01 || Math.abs(e.scaleX) > 1000 || Math.abs(e.scaleY) > 1000)) throw new Error('Scale must be between 0.01% and 1000%. Use reflection to mirror.');
       const b = bounds(base);
       const origin = Math.max(0, Math.min(8, Math.round(e?.origin ?? 4)));
-      const pivot = e?.customPivot ?? { x: b.x + b.width * (origin % 3) / 2, y: b.y + b.height * Math.floor(origin / 3) / 2 };
+      const pivot = e?.customPivot ?? (origin === 4
+        ? centerOfObjects(base)
+        : { x: b.x + b.width * (origin % 3) / 2, y: b.y + b.height * Math.floor(origin / 3) / 2 });
       const step = e ? transformMatrix({ scaleX: e.scaleX / 100 * (e.reflectX ? -1 : 1), scaleY: e.scaleY / 100 * (e.reflectY ? -1 : 1), angle: e.angle, translateX: e.moveX, translateY: e.moveY, pivot }, pivot) : new scope.Matrix();
       const cumulative = new scope.Matrix();
       for (let i = 0; i <= copies; i++) {

@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowUp, ChevronRight, Copy, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Folder, Group, Layers3, Link2, Link2Off,
   Plus, RotateCw, Spline, Trash2, Ungroup, X,
 } from 'lucide-react';
-import { bounds } from '@/lib/geometry';
+import { bounds, centerOfObject } from '@/lib/geometry';
 import { defaultEffect, fromUnit, toUnit, type Primitive, type Unit, type VectorObject } from '@/lib/model';
 import { COORD_LIMIT, findObj, KIND_LABEL, MAX_COPIES } from '@/lib/editor';
 import { cn } from '@/lib/utils';
@@ -161,7 +161,7 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
   }
   const single = objs.length === 1 ? objs[0] : null;
   const p = single?.primitive;
-  const center = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  const center = single ? centerOfObject(single) : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const setW = (w: number) => {
     const sx = b.width > 1e-9 ? w / b.width : 1;
     ed.actions.transform({ scaleX: sx, scaleY: lock ? sx : 1, pivot: { x: b.x, y: b.y } });
