@@ -6,6 +6,7 @@ import {
   countAll, type Box, type Tool,
 } from '@/lib/editor';
 import type { EditorApi } from '@/hooks/use-editor';
+import { Hint } from '@/components/ui-kit';
 
 export type ViewState = { s: number; ox: number; oy: number };
 export type GridState = { size: number; show: boolean; snap: boolean };
@@ -455,8 +456,9 @@ export function Workspace({ ed, tool, view, setView, grid, fitKey, onCursor }: {
         </div>
       )}
       {tool === 'pen' && (
-        <div data-testid="text-pen-hint" className="absolute left-1/2 -translate-x-1/2 top-3 border border-[#262c35] bg-[#101317]/95 px-3 py-1.5 text-[11px] text-[#a4b2bf] rounded-[2px] whitespace-nowrap">
-          {pen.length === 0 ? 'Click for corners · drag for smooth handles' : `${pen.length} node${pen.length > 1 ? 's' : ''} · Enter finishes open · click first node closes · Esc cancels`}
+        <div data-testid="text-pen-hint" className="absolute left-1/2 -translate-x-1/2 top-3 flex items-center gap-3 border border-[#262c35] bg-[#101317]/95 px-3 py-1 text-[11px] text-[#a4b2bf] rounded-[2px]">
+          {pen.length > 0 && <span>{pen.length} node{pen.length > 1 ? 's' : ''}</span>}
+          <Hint label="Pen tool help">Click for corners or drag for smooth Bézier handles. Enter finishes an open path, clicking the first node closes it, and Escape cancels the unfinished path.</Hint>
         </div>
       )}
     </div>

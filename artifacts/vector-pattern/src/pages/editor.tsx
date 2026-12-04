@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useEditor } from '@/hooks/use-editor';
 import { Workspace, type GridState, type ViewState } from '@/components/workspace';
 import { CropPanel, DocumentPanel, EffectPanel, LayersPanel, ObjectPanel } from '@/components/panels';
+import { AlignmentPanel } from '@/components/alignment-panel';
 import { HelpDialog } from '@/components/help-dialog';
 import { Btn, Segmented, Wordmark } from '@/components/ui-kit';
 import {
@@ -182,6 +183,7 @@ export default function EditorPage() {
         {/* inspector */}
         <aside className="lg:w-[340px] shrink-0 lg:overflow-y-auto thin-scroll bg-[#101317] border-t lg:border-t-0 lg:border-l border-[#262c35] p-3 space-y-3">
           <LayersPanel ed={ed} />
+          <AlignmentPanel ed={ed} />
           <ObjectPanel ed={ed} />
           <EffectPanel ed={ed} />
           <CropPanel ed={ed} />

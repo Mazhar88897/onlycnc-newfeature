@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { Info } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 export function Section({ title, children, aside, testId }: { title: string; children: ReactNode; aside?: ReactNode; testId?: string }) {
   return (
@@ -185,8 +187,18 @@ export function Wordmark() {
   );
 }
 
-export function Hint({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warn' | 'err' }) {
+export function Hint({ children, tone = 'muted', label = 'More information' }: { children: ReactNode; tone?: 'muted' | 'warn' | 'err'; label?: string }) {
   return (
-    <p className={cn('text-[10.5px] leading-snug', tone === 'muted' && 'text-[#7d8b9a]', tone === 'warn' && 'text-[#f0b04a]', tone === 'err' && 'text-[#ef6a5e]')}>{children}</p>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn('inline-flex min-h-6 items-center gap-1.5 text-left text-[10.5px] underline underline-offset-2 hover:brightness-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]', tone === 'muted' && 'text-[#7d8b9a]', tone === 'warn' && 'text-[#f0b04a]', tone === 'err' && 'text-[#ef6a5e]')}>
+          <Info className="h-3 w-3 shrink-0" /> {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} onKeyDown={(event) => event.stopPropagation()} className="z-[70] w-72 max-w-[calc(100vw-24px)] border-[#323b46] bg-[#151b22] p-3 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl rounded-[3px]">
+        <p className="mb-1.5 text-[11px] font-semibold text-[#00d2ca]">{label}</p>
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }

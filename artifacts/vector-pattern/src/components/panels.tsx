@@ -48,7 +48,7 @@ export function DocumentPanel({ ed, grid, setGrid }: { ed: EditorApi; grid: Grid
           <Toggle label="Snap" checked={grid.snap} onChange={(v) => setGrid({ ...grid, snap: v })} testId="toggle-snap" />
         </div>
       </div>
-      <Hint>Units only change how numbers display. Geometry is stored in millimetres and never rescaled.</Hint>
+      <Hint label="Units & scale">Units only change how numbers display. Geometry is stored in millimetres and never rescaled.</Hint>
     </Section>
   );
 }
@@ -79,7 +79,7 @@ export function LayersPanel({ ed }: { ed: EditorApi }) {
         <Btn testId="button-ungroup" title="Ungroup (Ctrl+Shift+G)" disabled={!hasGroup} onClick={ed.actions.ungroup}><Ungroup className="h-3.5 w-3.5" /></Btn>
         <Btn testId="button-delete" tone="danger" title="Delete (Del)" disabled={!ed.roots.length} onClick={ed.actions.remove}><Trash2 className="h-3.5 w-3.5" /></Btn>
       </div>
-      <Hint>Shift-click to multi-select. Canvas clicks pick the top group; Alt-click picks inside it.</Hint>
+      <Hint label="Selecting objects">Shift-click to multi-select. Canvas clicks pick the top group; Alt-click picks inside it.</Hint>
     </Section>
   );
 }
@@ -154,7 +154,7 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
   if (!objs.length || !b) {
     return (
       <Section title="Object" testId="panel-object">
-        <Hint>Select a shape to move, resize, rotate or edit its parameters numerically.</Hint>
+        <Hint label="Object controls">Select a shape to move, resize, rotate or edit its parameters numerically.</Hint>
       </Section>
     );
   }
@@ -192,7 +192,7 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
         <div className="flex-1"><NumField label="Rotate by" value={rot} onCommit={setRot} suffix="°" step={1} min={-360} max={360} testId="input-rotate-by" /></div>
         <Btn testId="button-rotate-apply" tone="teal" onClick={() => ed.actions.transform({ angle: rot, pivot: center })}><RotateCw className="h-3.5 w-3.5" /> Apply</Btn>
       </div>
-      <Hint>Rotation and stretching rounded corners bake the shape into nodes to preserve its exact curves. Other moves and positive scaling keep it parametric.</Hint>
+      <Hint label="Transform notes">Rotation and stretching rounded corners bake the shape into nodes to preserve its exact curves. Other moves and positive scaling keep it parametric.</Hint>
 
       {single && p && (
         <div className="space-y-3 border-t border-[#262c35] pt-3" data-testid="group-primitive">
@@ -212,10 +212,10 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
           {p ? (
             <>
               <Btn testId="button-convert-nodes" className="w-full" onClick={() => ed.actions.convertToNodes(single.id)}><Spline className="h-3.5 w-3.5" /> Convert to nodes</Btn>
-              <Hint>Required before node editing. Sides, points and radius stop being editable.</Hint>
+              <Hint label="Converting to nodes">Required before node editing. Sides, points and radius stop being editable.</Hint>
             </>
           ) : (
-            <Hint>Node tool (A): drag anchors and Bézier handles. Hold Shift on a handle to mirror its partner.</Hint>
+            <Hint label="Node editing help">Node tool (A): drag anchors and Bézier handles. Hold Shift on a handle to mirror its partner.</Hint>
           )}
         </div>
       )}
@@ -234,7 +234,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
   if (!o) {
     return (
       <Section title="Repeat effect" testId="panel-effect">
-        <Hint>Select one object or group to add a live repeat. Copies stay linked to the source until you expand.</Hint>
+        <Hint label="Repeat effect help">Select one object or group to add a live repeat. Copies stay linked to the source until you expand.</Hint>
       </Section>
     );
   }
@@ -242,7 +242,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
     return (
       <Section title="Repeat effect" testId="panel-effect">
         <Btn testId="button-add-effect" tone="teal" className="w-full" onClick={() => ed.actions.addEffect(o.id)}><Plus className="h-3.5 w-3.5" /> Add repeat to {o.name}</Btn>
-        <Hint>Each copy applies the transform to the previous one: scale and reflection about a fixed pivot, then rotate, then move.</Hint>
+        <Hint label="How repeats work">Each copy applies the transform to the previous one: scale and reflection about a fixed pivot, then rotate, then move.</Hint>
       </Section>
     );
   }
@@ -303,7 +303,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
         <div className="space-y-2">
           <Toggle label="Custom pivot" checked={!!e.customPivot} testId="toggle-custom-pivot"
             onChange={(v) => set({ customPivot: v ? (pb ?? { x: ed.doc.crop.x, y: ed.doc.crop.y }) : null })} />
-          {e.customPivot && <Hint>Fixed document coordinates; source edits do not move this pivot.</Hint>}
+          {e.customPivot && <Hint label="Custom pivot notes">Fixed document coordinates; source edits do not move this pivot. Alignment moves the complete pattern and its pivot together.</Hint>}
           {e.customPivot && (
             <>
               <div className="grid grid-cols-2 gap-2">
@@ -323,7 +323,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
         <Btn testId="button-reset-effect" className="flex-1" onClick={() => set({ ...defaultEffect() })}>Reset values</Btn>
         <Btn testId="button-expand" tone="teal" className="flex-1" onClick={ed.actions.expand}>Expand once</Btn>
       </div>
-      <Hint>Expand turns the live copies into independent paths. Do it only when you need to edit copies individually.</Hint>
+      <Hint label="Expanding copies">Expand turns the live copies into independent paths. Do it only when you need to edit copies individually.</Hint>
     </Section>
   );
 }
@@ -352,11 +352,14 @@ export function CropPanel({ ed }: { ed: EditorApi }) {
       <button type="button" data-testid="button-center-guide" onClick={() => ed.actions.setCrop({ x: ed.doc.width / 2, y: ed.doc.height / 2 })} className="text-[11px] text-[#00d2ca] underline underline-offset-2">Centre on work area</button>
       <Segmented testId="toggle-crop-mode" value={c.mode} onChange={(m) => ed.actions.setCrop({ mode: m })} options={[{ value: 'open', label: 'Open (trim lines)' }, { value: 'closed', label: 'Closed (shapes)' }]} />
       {c.mode === 'open'
-        ? <Hint>Open: every path is cut at the circle and outside pieces are discarded. Works for any topology.</Hint>
-        : <Hint tone="warn">Closed mode adds cutting arcs along the circle boundary. Open paths and self-intersecting contours are rejected as a whole; nothing is changed if any fail.</Hint>}
+        ? <Hint label="Open crop notes">Open: every path is cut at the circle and outside pieces are discarded. Works for any topology.</Hint>
+        : <div className="space-y-1">
+            <p className="text-[10.5px] text-[#f0b04a]">Closed crop adds boundary cutting arcs.</p>
+            <Hint tone="warn" label="Closed crop warning">Closed mode adds cutting arcs along the circle boundary. Open paths and self-intersecting contours are rejected as a whole; nothing is changed if any fail.</Hint>
+          </div>}
       <Toggle label="Include boundary circle" checked={c.includeBoundary} onChange={(v) => ed.actions.setCrop({ includeBoundary: v })} testId="toggle-include-boundary" />
       <Btn testId="button-crop" tone="teal" className="w-full" disabled={!ed.doc.objects.some((o) => o.visible)} onClick={ed.actions.crop}><Crop className="h-3.5 w-3.5" /> Crop all visible objects</Btn>
-      <Hint>Crops evaluated geometry, live copies included. Hidden layers are left untouched. Undo restores editable sources.</Hint>
+      <Hint label="Crop & undo notes">Crops evaluated geometry, live copies included. Hidden layers are left untouched. Undo restores editable sources.</Hint>
     </Section>
   );
 }

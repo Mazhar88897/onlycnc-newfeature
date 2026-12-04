@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { commit, defaultEffect, emptyDocument, redo as redoH, undo as undoH, uid, type Document, type Effect, type History, type Primitive, type VectorObject } from '@/lib/model';
 import { bounds, cropObjects, evaluate, expandObjects, svgDocument, updatePrimitive } from '@/lib/geometry';
+import { alignObjects, type Alignment, type AlignmentTarget } from '@/lib/alignment';
 import {
   ancestry, countAll, exampleDocument, findObj, finite, mapObj, moveInSiblings, removeIds, reidentify, rootSelection,
   siblingsOf, transformSelection, updateObj, promoteGroupChildren, retainHiddenSubtrees, type TransformOpts,
@@ -74,6 +75,11 @@ export function useEditor() {
   const setObjects = (objects: VectorObject[]) => ({ ...base, objects });
 
   const actions = {
+    align: (alignment: Alignment, target: AlignmentTarget) => {
+      if (!rootSelection(base.objects, selection).length) return notify('warn', 'Select an object to align.');
+      tryApply(() => setObjects(alignObjects(base.objects, selection, alignment, target, base)),
+        target === 'work-area' ? 'Aligned the selection as one group to the work area.' : 'Aligned objects to the selection bounds.');
+    },
     setDoc: (patch: Partial<Document>) => tryApply(() => ({ ...base, ...patch })),
     setCrop: (patch: Partial<Document['crop']>) => tryApply(() => ({ ...base, crop: { ...base.crop, ...patch } })),
     previewCrop: (patch: Partial<Document['crop']>) => preview({ ...base, crop: { ...base.crop, ...patch } }),

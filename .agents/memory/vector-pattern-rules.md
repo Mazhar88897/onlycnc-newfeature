@@ -14,3 +14,15 @@ Preserve source strokes and Bézier curves. Open cropping must never add connect
 **Why:** These SVGs are used as cutting centerlines in downstream CAM; invisible clipping or invented closures can create unintended cuts.
 
 **How to apply:** Validate actual exported coordinates, not just screenshots. Never replace cropping with a mask or expand strokes into outlines.
+
+When multiple objects are aligned to the work-area centre, treat them as one collective group and retain their relative positions without creating a permanent group.
+
+**Why:** The user explicitly requested collective centring rather than stacking every selected object at the centre.
+
+**How to apply:** Use the combined visible pattern bounds and a common translation. Alignment moves complete live patterns and their fixed custom pivots together to preserve copies; ordinary source edits must still leave custom pivots fixed in document coordinates.
+
+Tool explanations belong in pop-out help boxes, while short warnings about added cutting geometry remain visible.
+
+**Why:** The user requested cleaner tool notes, but hiding every indication that an operation creates new cutting lines would undermine the CNC crop safety requirement.
+
+**How to apply:** Collapse explanatory detail, not errors or the essential closed-crop warning.
