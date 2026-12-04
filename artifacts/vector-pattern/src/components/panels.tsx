@@ -274,8 +274,17 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
             <strong className="font-semibold">
               {overlap.firstCopy === 0 ? `Source and copy ${overlap.duplicateCopy}` : `Copies ${overlap.firstCopy} and ${overlap.duplicateCopy}`} overlap exactly.
             </strong>{' '}
-            Exporting may create a duplicate cut. Change the copy count or repeat transform.
+            Exporting may create a duplicate cut. Reduce to {overlap.safeCopies} {overlap.safeCopies === 1 ? 'copy' : 'copies'}.
           </span>
+          <button
+            type="button"
+            data-testid="button-fix-repeat-overlap"
+            title={`Set copies to ${overlap.safeCopies}`}
+            onClick={() => set({ copies: overlap.safeCopies })}
+            className="ml-auto shrink-0 rounded-[2px] border border-[#f0b04a]/50 bg-[#f0b04a]/15 px-2 py-1 text-[10px] font-semibold text-[#f4cd8b] transition-colors hover:bg-[#f0b04a]/25 hover:text-[#fff0cc]"
+          >
+            Fix
+          </button>
         </div>
       )}
       <div className="grid grid-cols-[1fr_88px] gap-2 items-end">

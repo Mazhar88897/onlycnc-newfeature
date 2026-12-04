@@ -6,6 +6,7 @@ const COINCIDENT_TOLERANCE_MM = 1e-5;
 export type RepeatOverlap = {
   firstCopy: number;
   duplicateCopy: number;
+  safeCopies: number;
 };
 
 function nodeToken(node: VectorObject['nodes'][number], reverse = false) {
@@ -77,7 +78,7 @@ export function findRepeatOverlap(object: VectorObject): RepeatOverlap | null {
       if (copy === null) continue;
       const signature = pathSignature(path);
       const first = firstInstanceByPath.get(signature);
-      if (first !== undefined && first !== copy) return { firstCopy: first, duplicateCopy: copy };
+      if (first !== undefined && first !== copy) return { firstCopy: first, duplicateCopy: copy, safeCopies: Math.max(0, copy - 1) };
       if (first === undefined) firstInstanceByPath.set(signature, copy);
     }
   } catch {

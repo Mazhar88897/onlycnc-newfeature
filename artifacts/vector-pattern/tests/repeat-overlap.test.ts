@@ -22,7 +22,10 @@ function shape(nodes: Node[], closed = false): VectorObject {
 
 test('identity repeat warns when the source and first copy are coincident', () => {
   const line = shape([node(0, 0), node(10, 0)]);
-  assert.deepEqual(findRepeatOverlap(line), { firstCopy: 0, duplicateCopy: 1 });
+  const overlap = findRepeatOverlap(line);
+  assert.deepEqual(overlap, { firstCopy: 0, duplicateCopy: 1, safeCopies: 0 });
+  line.effect!.copies = overlap!.safeCopies;
+  assert.equal(findRepeatOverlap(line), null);
 });
 
 test('closed paths detect rotational symmetry with shifted start anchors', () => {
@@ -31,13 +34,25 @@ test('closed paths detect rotational symmetry with shifted start anchors', () =>
   ], true);
   square.effect!.angle = 90;
   square.effect!.copies = 1;
-  assert.deepEqual(findRepeatOverlap(square), { firstCopy: 0, duplicateCopy: 1 });
+  assert.deepEqual(findRepeatOverlap(square), { firstCopy: 0, duplicateCopy: 1, safeCopies: 0 });
+});
+
+test('the automatic fix keeps the greatest count before a later rotational duplicate', () => {
+  const asymmetrical = shape([
+    node(0, 0), node(6, 0), node(6, 2), node(2, 2), node(2, 5), node(0, 5),
+  ], true);
+  asymmetrical.effect!.angle = 30;
+  asymmetrical.effect!.copies = 12;
+  const overlap = findRepeatOverlap(asymmetrical);
+  assert.deepEqual(overlap, { firstCopy: 0, duplicateCopy: 12, safeCopies: 11 });
+  asymmetrical.effect!.copies = overlap!.safeCopies;
+  assert.equal(findRepeatOverlap(asymmetrical), null);
 });
 
 test('open paths detect duplicates when a reflection reverses their direction', () => {
   const line = shape([node(-5, 0), node(5, 0)]);
   line.effect!.reflectX = true;
-  assert.deepEqual(findRepeatOverlap(line), { firstCopy: 0, duplicateCopy: 1 });
+  assert.deepEqual(findRepeatOverlap(line), { firstCopy: 0, duplicateCopy: 1, safeCopies: 0 });
 });
 
 test('crossing or nearby copies do not warn unless the whole vector is coincident', () => {

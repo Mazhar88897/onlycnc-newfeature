@@ -56,3 +56,9 @@ Warn when live repeats create whole vector paths that coincide; do not flag ordi
 **Why:** The user wants to avoid duplicate cuts caused by repeated paths sitting directly on top of one another without warning on normal pattern intersections.
 
 **How to apply:** Compare repeated path geometry direction-independently, show a non-blocking warning with the overlapping instance numbers, and let users adjust the repeat settings themselves.
+
+The overlap warning's Fix action reduces the live copy count to the highest value before the first coincident instance.
+
+**Why:** The user asked for an automatic fix such as changing 12 copies to 11 when the twelfth instance repeats an earlier vector.
+
+**How to apply:** Keep the source and repeat transform unchanged, commit the safe count as one undoable edit, and clear the warning when the duplicate instance is removed.
