@@ -20,4 +20,6 @@ Minimum hole size must always be zero; it is not a user-adjustable machining lim
 
 **Why:** The user explicitly said “min hole should always be zero” and requested removing that option to simplify the tool.
 
-**How to apply:** Allow arbitrarily small positive holes from image tones and omit zero-size holes. Keep only the combined Recommended Settings action; the user removed the image-only action to avoid confusion.
+**How to apply:** Allow arbitrarily small positive holes from image tones and omit zero-size holes. Show only the full-auto Recommended Settings action, which can tune image settings, maximum hole size, spacing, and material gap together.
+
+**Why:** The user asked to remove the two narrower recommendation buttons and leave only full auto, to simplify the path from image upload to a finished result.
