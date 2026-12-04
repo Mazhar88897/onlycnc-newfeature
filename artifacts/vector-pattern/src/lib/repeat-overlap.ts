@@ -1,0 +1,87 @@
+import type { VectorObject } from './model';
+import { evaluate } from './geometry.ts';
+
+const COINCIDENT_TOLERANCE_MM = 1e-5;
+
+export type RepeatOverlap = {
+  firstCopy: number;
+  duplicateCopy: number;
+};
+
+function nodeToken(node: VectorObject['nodes'][number], reverse = false) {
+  const incoming = reverse ? node.handleOut : node.handleIn;
+  const outgoing = reverse ? node.handleIn : node.handleOut;
+  return [node.point.x, node.point.y, incoming.x, incoming.y, outgoing.x, outgoing.y]
+    .map((value) => Math.round(value / COINCIDENT_TOLERANCE_MM))
+    .join(',');
+}
+
+function leastRotationIndex(values: string[]) {
+  const n = values.length;
+  if (n < 2) return 0;
+  let i = 0, j = 1, k = 0;
+  while (i < n && j < n && k < n) {
+    const a = values[(i + k) % n]!;
+    const b = values[(j + k) % n]!;
+    if (a === b) {
+      k++;
+      continue;
+    }
+    if (a > b) {
+      i += k + 1;
+      if (i <= j) i = j + 1;
+    } else {
+      j += k + 1;
+      if (j <= i) j = i + 1;
+    }
+    k = 0;
+  }
+  return Math.min(i, j) % n;
+}
+
+function rotateToLeast(values: string[]) {
+  const index = leastRotationIndex(values);
+  return [...values.slice(index), ...values.slice(0, index)].join(';');
+}
+
+function pathSignature(path: VectorObject) {
+  const forward = path.nodes.map((node) => nodeToken(node));
+  const reverse = path.nodes.slice().reverse().map((node) => nodeToken(node, true));
+  const forwardKey = path.closed ? rotateToLeast(forward) : forward.join(';');
+  const reverseKey = path.closed ? rotateToLeast(reverse) : reverse.join(';');
+  return `${path.closed ? 'closed' : 'open'}:${path.nodes.length}:${forwardKey < reverseKey ? forwardKey : reverseKey}`;
+}
+
+function copyIndexFromId(id: string, ownerId: string): number | null {
+  const prefix = `${ownerId}:`;
+  if (!id.startsWith(prefix)) return null;
+  const rest = id.slice(prefix.length);
+  const separator = rest.indexOf(':');
+  if (separator <= 0) return null;
+  const index = Number(rest.slice(0, separator));
+  return Number.isInteger(index) && index >= 0 ? index : null;
+}
+
+/**
+ * Finds a whole path that is coincident in two different instances of a live repeat.
+ * Comparison is direction-independent and closed paths may begin at any anchor.
+ */
+export function findRepeatOverlap(object: VectorObject): RepeatOverlap | null {
+  if (!object.effect?.visible || object.effect.copies < 1) return null;
+
+  try {
+    const paths = evaluate([object]);
+    const firstInstanceByPath = new Map<string, number>();
+    for (const path of paths) {
+      const copy = copyIndexFromId(path.id, object.id);
+      if (copy === null) continue;
+      const signature = pathSignature(path);
+      const first = firstInstanceByPath.get(signature);
+      if (first !== undefined && first !== copy) return { firstCopy: first, duplicateCopy: copy };
+      if (first === undefined) firstInstanceByPath.set(signature, copy);
+    }
+  } catch {
+    // The editor already reports invalid or over-complex repeat geometry separately.
+  }
+  return null;
+}

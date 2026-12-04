@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, ChevronRight, Copy, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Folder, Group, Layers3, Link2, Link2Off,
+  AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Copy, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Folder, Group, Layers3, Link2, Link2Off,
   Plus, RotateCw, Spline, Trash2, Ungroup, X,
 } from 'lucide-react';
 import { bounds, centerOfObject } from '@/lib/geometry';
+import { findRepeatOverlap } from '@/lib/repeat-overlap';
 import { defaultEffect, fromUnit, toUnit, type Primitive, type Unit, type VectorObject } from '@/lib/model';
 import { COORD_LIMIT, findObj, KIND_LABEL, MAX_COPIES } from '@/lib/editor';
 import { cn } from '@/lib/utils';
@@ -228,6 +229,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
   const len = useLen(unit);
   const [linkScale, setLinkScale] = useState(true);
   const o = ed.roots.length === 1 ? findObj(ed.doc.objects, ed.roots[0]) : undefined;
+  const overlap = useMemo(() => o ? findRepeatOverlap(o) : null, [o]);
   if (!o) {
     return (
       <Section title="Repeat effect" testId="panel-effect">
@@ -265,6 +267,17 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
         <SliderField label="Copies" value={e.copies} min={0} max={MAX_COPIES} step={1} display={`${e.copies} + source`} testId="effect-copies" onPreview={(v) => prev({ copies: Math.round(v) })} onCommit={ed.commitDraft} />
         <NumField label="Exact" value={e.copies} integer min={0} max={MAX_COPIES} step={1} digits={0} onCommit={(v) => set({ copies: v })} testId="input-effect-copies" />
       </div>
+      {overlap && (
+        <div data-testid="warning-repeat-overlap" role="status" className="flex items-start gap-2 border border-[#f0b04a]/35 bg-[#f0b04a]/[0.07] px-2.5 py-2 text-[11px] leading-snug text-[#f0c77f]">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            <strong className="font-semibold">
+              {overlap.firstCopy === 0 ? `Source and copy ${overlap.duplicateCopy}` : `Copies ${overlap.firstCopy} and ${overlap.duplicateCopy}`} overlap exactly.
+            </strong>{' '}
+            Exporting may create a duplicate cut. Change the copy count or repeat transform.
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-[1fr_88px] gap-2 items-end">
         <SliderField label="Angle per copy" value={Math.max(-180, Math.min(180, e.angle))} min={-180} max={180} step={0.5} display={`${+e.angle.toFixed(3)}°`} testId="effect-angle" onPreview={(v) => prev({ angle: v })} onCommit={ed.commitDraft} />
         <NumField label="Exact" value={e.angle} min={-3600} max={3600} step={0.1} suffix="°" onCommit={(v) => set({ angle: v })} testId="input-effect-angle" />

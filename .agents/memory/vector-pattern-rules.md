@@ -50,3 +50,9 @@ Vector-file import supports plain SVG and 2D DXF; EPS and Illustrator AI stay ex
 **Why:** Reliable EPS conversion adds a large copyleft runtime dependency, while AI files vary and only some contain extractable PDF-compatible vector data.
 
 **How to apply:** Prefer editable source paths, preserve physical scale and curves, and give a clear SVG/DXF export path whenever a file or construct cannot be represented faithfully.
+
+Warn when live repeats create whole vector paths that coincide; do not flag ordinary crossings or partial overlaps as duplicate vectors.
+
+**Why:** The user wants to avoid duplicate cuts caused by repeated paths sitting directly on top of one another without warning on normal pattern intersections.
+
+**How to apply:** Compare repeated path geometry direction-independently, show a non-blocking warning with the overlapping instance numbers, and let users adjust the repeat settings themselves.
