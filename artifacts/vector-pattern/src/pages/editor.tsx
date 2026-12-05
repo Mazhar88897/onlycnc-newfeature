@@ -161,14 +161,21 @@ export default function EditorPage() {
           <DropdownMenuContent align="start" className="w-64 rounded-[3px] border-[#262c35] bg-[#101317]">
             <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.14em] text-[#5f6c78]">Only CNCs tools</DropdownMenuLabel>
             <DropdownMenuItem asChild>
-              <a data-testid="link-grid-generator" href="/grid-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Grid Gcode Generator</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Grid-based CNC G-code generation</span>
+              <a data-testid="link-toolbox-home" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-[12.5px]">CNC Toolbox</span>
+                <span className="text-[10.5px] text-[#5f6c78]">Choose a CNC workflow</span>
               </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-[#262c35]" />
             <DropdownMenuItem asChild>
-              <a data-testid="link-halftone" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+              <a data-testid="link-grid-generator" href="/grid-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-[12.5px]">Feed and Speed Grid Generator</span>
+                <span className="text-[10.5px] text-[#5f6c78]">Quickly create a feeds and speeds test grid to help dial-in your settings</span>
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-[#262c35]" />
+            <DropdownMenuItem asChild>
+              <a data-testid="link-halftone" href="/halftone" className="flex flex-col items-start gap-0.5 cursor-pointer">
                 <span className="text-[12.5px]">Halftone Generator</span>
                 <span className="text-[10.5px] text-[#5f6c78]">Image to V-bit hole pattern</span>
               </a>
@@ -186,8 +193,9 @@ export default function EditorPage() {
             <button data-testid="button-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!ed.hist.future.length} onClick={ed.redo} className="h-8 w-8 grid place-items-center border border-l-0 border-[#262c35] rounded-r-[2px] text-[#8b98a5] hover:text-[#00b9b3] disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
           </div>
           <Segmented testId="toggle-unit" size="sm" value={unit} onChange={(u) => ed.actions.setDoc({ unit: u })} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }, { value: 'px', label: 'px' }]} />
-          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="Help">
-            <HelpCircle className="h-4 w-4" />
+          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
           <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace (undoable)" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#8b98a5] hover:text-[#e3e9ee] disabled:opacity-30">
             <FilePlus2 className="h-3.5 w-3.5" /> New

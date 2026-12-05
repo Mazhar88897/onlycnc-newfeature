@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import HalftonePage from '@/pages/halftone';
+import ToolboxHome from '@/pages/toolbox-home';
 import {
   Route,
   Switch,
@@ -21,10 +22,10 @@ function Router() {
     // survives a page crash.
     <RoutedErrorBoundary>
       <Switch>
-        <Route path="/" component={HalftonePage} />
+        <Route path="/" component={ToolboxHome} />
         <Route path="/halftone" component={HalftonePage} />
         <Route path="/grid-generator">
-          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading Grid Gcode Generator…</div>}>
+            <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading Feed and Speed Grid Generator…</div>}>
             <TooltipProvider delayDuration={500}>
               <GridGeneratorPage />
             </TooltipProvider>

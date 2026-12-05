@@ -8,8 +8,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 const TOOLS = [
-  { id: 'grid', testId: 'link-grid-generator', title: 'Grid Gcode Generator', href: '/grid-generator/', description: 'Grid-based CNC G-code generation' },
-  { id: 'halftone', testId: 'link-halftone', title: 'Halftone Generator', href: '/', description: 'Image to V-bit hole pattern' },
+  { id: 'home', testId: 'link-toolbox-home', title: 'CNC Toolbox', href: '/', description: 'Choose a CNC workflow' },
+  { id: 'grid', testId: 'link-grid-generator', title: 'Feed and Speed Grid Generator', href: '/grid-generator/', description: 'Quickly create a feeds and speeds test grid to help dial-in your settings' },
+  { id: 'halftone', testId: 'link-halftone', title: 'Halftone Generator', href: '/halftone', description: 'Image to V-bit hole pattern' },
   { id: 'vector', testId: 'link-vector-pattern', title: 'Vector Pattern Tool', href: '/vector-pattern/', description: 'Draw, repeat and trim stroke paths' },
 ] as const;
 

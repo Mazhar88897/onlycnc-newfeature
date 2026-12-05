@@ -1,57 +1,155 @@
-import type { ReactNode } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Shapes, Layers3, Move3D, Repeat2, Crop, Scan, Download } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
-function Step({ n, title, children }: { n: string; title: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[28px_1fr] gap-3">
-      <span className="font-mono text-[11px] text-[#00b9b3] pt-0.5">{n}</span>
-      <div>
-        <h3 className="text-[12.5px] font-semibold text-[#e3e9ee]">{title}</h3>
-        <div className="mt-1 text-[12px] leading-relaxed text-[#a4b2bf] space-y-1.5">{children}</div>
-      </div>
-    </div>
-  );
-}
+const steps: { title: string; icon: LucideIcon; paragraphs: string[]; reminder?: string }[] = [
+  {
+    title: 'Draw and finish paths',
+    icon: Shapes,
+    paragraphs: [
+      'Select / Node chooses objects or edits anchors and Bézier handles. Drag to draw rectangles, ellipses, triangles, polygons and stars. The Pen tool adds corners by clicking and smooth handles by dragging; Pan moves the view.',
+      'Finish a pen path open with Enter or a double-click; click its first node to close it. Escape cancels the unfinished path.',
+    ],
+  },
+  {
+    title: 'Import vector artwork',
+    icon: Scan,
+    paragraphs: [
+      'Use Import to add SVG or DXF paths to the current work area. Source scale is kept and artwork is centred; inspect the result and its units after import.',
+      'EPS and AI are not supported directly. Save or export them as SVG or DXF first.',
+    ],
+  },
+  {
+    title: 'Edit shapes and layers',
+    icon: Layers3,
+    paragraphs: [
+      'Select a shape to set its X/Y position, width, height and rotation. Primitive parameters such as polygon sides, star points and corner radius remain editable until node editing converts the shape to a path.',
+      'In Layers, toggle visibility, move objects up or down, and double-click a name to rename it. Duplicate, group, ungroup or delete the selection. Alignment can arrange selected objects relative to each other or the work area.',
+    ],
+  },
+  {
+    title: 'Adjust nodes',
+    icon: Move3D,
+    paragraphs: [
+      'Choose Node and select a path to move its anchors or Bézier handles. Editing a primitive anchor converts it to regular path geometry; Shift-drag a handle to mirror its partner.',
+      'Use the Object panel for numeric dimensions and rotation when precise positioning matters.',
+    ],
+  },
+  {
+    title: 'Build a live repeat',
+    icon: Repeat2,
+    paragraphs: [
+      'Add a repeat to one object or group, then set copies, incremental X/Y movement, rotation, X/Y scale, reflection and pivot. Each copy applies its transform to the preceding copy; the pivot can be a 9-point source origin or a fixed custom document point.',
+      'Expand once creates independent paths and removes the live link. Expand only when you need per-copy edits; the document can become much larger.',
+    ],
+  },
+  {
+    title: 'Crop to a guide',
+    icon: Crop,
+    paragraphs: [
+      'Choose a circle or rectangle guide, set its dimensions and position, then crop visible objects. Open mode trims linework without adding chords or arcs. Closed mode intersects closed shapes with the guide and adds boundary arcs or edges.',
+      'Closed crop rejects open or self-intersecting shapes rather than guessing. Include boundary adds the guide outline to the result; hidden layers are left untouched.',
+    ],
+  },
+  {
+    title: 'Set up the work area',
+    icon: Scan,
+    paragraphs: [
+      'Set document width, height and display units. Geometry is stored in millimetres; units change how values are displayed, not the design scale. Set grid spacing, toggle the grid and enable Snap to align edits to it.',
+      'Zoom with the wheel or + / −, use Fit (F) to frame the work area, and use Undo / Redo to step through edits.',
+    ],
+  },
+  {
+    title: 'Export and machine safely',
+    icon: Download,
+    paragraphs: [
+      'Export SVG at the document’s true size in the selected display unit. SVG contains vector geometry, not G-code or assigned machining operations.',
+      'In CAM, confirm imported size, assign tools and operations, check feeds, speeds and feature sizes, and simulate every toolpath. Overlapping repeats can cause duplicate cuts; this editor does not provide cutter compensation or guarantee machine safety.',
+    ],
+    reminder: 'Vector work stays in this browser tab’s memory. Export before closing or reloading; it is not saved or uploaded.',
+  },
+];
 
 export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const step = steps[stepIndex];
+  const StepIcon = step.icon;
+
+  useEffect(() => {
+    if (open) setStepIndex(0);
+  }, [open]);
+
+  const close = () => onOpenChange(false);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[88dvh] overflow-y-auto thin-scroll rounded-[3px] border-[#262c35] bg-[#101317] text-[#e3e9ee]" data-testid="dialog-help">
-        <DialogHeader>
-          <DialogTitle className="text-[15px]">Vector Pattern Tool · workflow</DialogTitle>
-          <DialogDescription className="text-[12px] text-[#7d8b9a]">Draw, repeat, expand, crop, export. Everything is stored in millimetres.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-5 pt-1">
-          <Step n="01" title="Draw">
-            <p>Pick a shape (R rectangle, E ellipse, T triangle, G polygon, S star) and drag on the white work area. Shift keeps it square. Sides, star points, inner ratio and corner radius stay editable in the Object panel.</p>
-            <p>Pen (P): click for corners, drag for smooth handles. Enter finishes an open path, clicking the first node closes it, Esc cancels. To edit anchors of a primitive, Convert to nodes first, then use the Node tool (A).</p>
-          </Step>
-          <Step n="02" title="Repeat">
-            <p>Add a repeat effect to one object or group. Each copy is built from the previous copy, so transforms accumulate: copy n carries the matrix applied n times.</p>
-            <p className="font-mono text-[11px] text-[#d6dee5] border-l-2 border-[#00b9b3] pl-2">per step: scale + reflection about the fixed source pivot → rotate about that pivot → translate</p>
-            <p>The 9-point origin follows the source bounds when you edit the source. A custom pivot is fixed in document coordinates: moving or resizing the source never changes its entered X/Y. “Use circle guide centre” copies the current guide centre once. Max 200 copies.</p>
-          </Step>
-          <Step n="03" title="Expand">
-            <p>Expand once turns a live repeat into independent paths inside a group. You lose the live link, so expand only when you need per-copy edits.</p>
-          </Step>
-          <Step n="04" title="Crop">
-            <p>Position the circle guide numerically or by dragging its centre and edge handle. Open mode trims lines without adding chords or arcs, and retains an intact closed shape inside the guide. Closed mode intersects closed shapes with the disc and adds cutting arcs along the boundary; it refuses open or self-intersecting input rather than guess. Optionally add the boundary circle once.</p>
-          </Step>
-          <Step n="05" title="Export">
-            <p>Download SVG writes the document at true size in your chosen unit (96 px per inch). Export never changes the document.</p>
-          </Step>
-          <Step n="CAM" title="Before machining">
-            <p>This exports stroke geometry, not G-code or machine instructions. Import the SVG, confirm its size, and assign machining operations, tools, feeds and speeds in your CAM software. Overlapping copies can produce double cuts. Inspect feature sizes and preview every toolpath; this editor does not provide cutter compensation or guarantee machine safety.</p>
-          </Step>
-          <div className="border border-[#f0b04a]/40 bg-[#f0b04a]/[0.06] p-3 text-[12px] text-[#f0c27a] rounded-[2px]" data-testid="text-memory-warning">
-            Your work lives only in this browser tab's memory. Nothing is saved or uploaded. Reloading or closing the tab loses it, so export SVG often.
+      <DialogContent
+        className="flex max-h-[min(88dvh,650px)] w-[calc(100vw-1.25rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-[3px] border-[#262c35] bg-[#101317] p-0 text-[#e3e9ee]"
+        data-testid="dialog-help"
+        aria-describedby="vector-guide-description"
+      >
+        <DialogHeader className="border-b border-[#262c35] px-5 pb-4 pt-5 text-left sm:px-6">
+          <div className="mb-3 flex items-center justify-between gap-3 pr-8">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#00b9b3]">
+              <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+              How to use
+            </span>
+            <span className="font-mono text-xs tabular-nums text-[#7d8b9a]" aria-live="polite">
+              {String(stepIndex + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}
+            </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 font-mono text-[10.5px] text-[#7d8b9a]">
-            <span>V select · A node</span><span>Ctrl+Z / Ctrl+Shift+Z</span><span>Ctrl+D duplicate</span>
-            <span>Ctrl+G / Ctrl+Shift+G</span><span>Del delete</span><span>Arrows nudge (Shift ×10)</span>
-            <span>Space / H pan</span><span>Wheel zoom</span><span>F fit</span>
+          <div className="mb-3 h-1 overflow-hidden rounded-full bg-[#262c35]" role="progressbar" aria-label="Guide progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={stepIndex + 1}>
+            <div className="h-full origin-left rounded-full bg-[#00b9b3] transition-transform duration-300" style={{ transform: `scaleX(${(stepIndex + 1) / steps.length})` }} />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-[#00b9b3]/30 bg-[#00b9b3]/10 text-[#00b9b3]">
+              <StepIcon className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-semibold leading-tight">{step.title}</DialogTitle>
+              <DialogDescription id="vector-guide-description" className="mt-1 text-xs text-[#7d8b9a]">
+                Only CNCs Vector Pattern Tool · Step {stepIndex + 1} of {steps.length}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="min-h-[190px] flex-1 overflow-y-auto px-5 py-5 sm:min-h-[210px] sm:px-6">
+          <div className="space-y-4 text-[12.5px] leading-relaxed text-[#c4ced7]">
+            {step.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {step.reminder && (
+              <p className="border border-[#f0b04a]/35 bg-[#f0b04a]/[0.06] px-3 py-2.5 text-xs text-[#f0c27a]" data-testid="text-memory-warning">{step.reminder}</p>
+            )}
           </div>
         </div>
+
+        <DialogFooter className="flex-col gap-3 border-t border-[#262c35] bg-[#0d1216] px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:space-x-0 sm:px-6">
+          <button type="button" onClick={close} className="order-3 text-left text-xs text-[#7d8b9a] transition-colors hover:text-[#e3e9ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b9b3] sm:order-1" data-testid="button-guide-skip">
+            Skip guide
+          </button>
+          <div className="order-1 flex w-full gap-2 sm:order-2 sm:w-auto">
+            <button type="button" onClick={() => setStepIndex((current) => Math.max(0, current - 1))} disabled={stepIndex === 0} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[2px] border border-[#262c35] px-3 text-sm text-[#e3e9ee] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b9b3] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none" data-testid="button-guide-back">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </button>
+            {stepIndex < steps.length - 1 ? (
+              <button type="button" onClick={() => setStepIndex((current) => Math.min(steps.length - 1, current + 1))} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[2px] bg-[#00b9b3] px-4 text-sm font-medium text-[#04201f] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b9b3] sm:flex-none" data-testid="button-guide-next">
+                Next <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" onClick={close} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[2px] bg-[#00b9b3] px-4 text-sm font-medium text-[#04201f] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b9b3] sm:flex-none" data-testid="button-guide-done">
+                <Check className="h-4 w-4" aria-hidden="true" /> Done
+              </button>
+            )}
+          </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

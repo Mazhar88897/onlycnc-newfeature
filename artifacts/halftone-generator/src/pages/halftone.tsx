@@ -32,13 +32,7 @@ import { MIN_PITCH_MM, PITCH_SLIDER_MAX_MM, MAX_GAP_PERCENT, gapPercentage, with
 import { cn } from '@/lib/utils';
 import { BackgroundRemovalDialog } from '@/components/background-removal-dialog';
 import type { BackgroundMask } from '@/lib/background-mask';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { HalftoneGuideDialog } from '@/components/halftone-guide-dialog';
 import { ToolSwitcher } from '@/components/tool-switcher';
 
 type Unit = 'mm' | 'in';
@@ -232,6 +226,31 @@ interface Computed {
 }
 
 export default function HalftonePage() {
+  useEffect(() => {
+    const previousTitle = document.title;
+    const title = 'Only CNCs · Halftone Generator';
+    const description = 'Convert photos into dimensionally accurate halftone SVGs for CNC V-bit plunge drilling. Browser-only, by Only CNCs.';
+    const updates = [
+      ['meta[name="description"]', description],
+      ['meta[property="og:title"]', title],
+      ['meta[property="og:description"]', description],
+      ['meta[name="twitter:title"]', title],
+      ['meta[name="twitter:description"]', description],
+    ].map(([selector, content]) => {
+      const element = document.querySelector<HTMLMetaElement>(selector);
+      const previous = element?.content;
+      if (element) element.content = content;
+      return { element, previous };
+    });
+    document.title = title;
+    return () => {
+      document.title = previousTitle;
+      for (const { element, previous } of updates) {
+        if (element && previous !== undefined) element.content = previous;
+      }
+    };
+  }, []);
+
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [unit, setUnit] = useState<Unit>('mm');
   const [lock, setLock] = useState(true);
@@ -564,8 +583,9 @@ export default function HalftonePage() {
         <ToolSwitcher current="halftone" />
         <div className="ml-auto flex items-center gap-2">
           <UnitSegmented testId="toggle-unit" size="sm" value={unit} onChange={setUnit} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }]} />
-          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="Help">
-            <HelpCircle className="h-4 w-4" />
+          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
           <button data-testid="button-reset" onClick={reset} className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#8b98a5] hover:text-[#e3e9ee] transition-colors">
             <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reset</span>
@@ -894,25 +914,7 @@ export default function HalftonePage() {
         />
       )}
 
-      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent className="max-w-lg rounded-[3px] border-[#262c35] bg-[#101317]">
-          <DialogHeader>
-            <DialogTitle className="text-[15px]">How the Halftone Generator works</DialogTitle>
-            <DialogDescription className="text-[12px] text-[#7d8b9a]">Photo in, drill-ready SVG out. Everything runs in your browser; nothing is uploaded.</DialogDescription>
-          </DialogHeader>
-          <ol className="space-y-2.5 text-[12.5px] text-[#c4ced7] list-decimal pl-4 marker:text-[#00b9b3] marker:font-mono">
-            <li>Load a PNG, JPG or WebP. Tune brightness, contrast, gamma and blur while watching the Grayscale view.</li>
-            <li>Set the physical width/height. With the ratio locked, the other side follows the image proportions.</li>
-            <li>Set maximum hole diameter with the slider or type its value (up to 25 mm, approximately 0.98425 in). Minimum hole size is always zero; white areas have no hole. Adjust Dot Spacing with the slider or numeric input, then Material Gap as a percentage of spacing. For example, 4 mm spacing at 20% leaves 0.8 mm between holes and permits at most a 3.2 mm hole.</li>
-            <li>The gap percentage stays fixed when spacing changes, including recommendations, so the physical bridge changes too. Check the displayed mm/in gap suits your stock. Hole diameters are automatically reduced when spacing, borders or jitter require it.</li>
-            <li>After uploading, Remove Background opens a local editor. Review the highlighted background, paint with Remove or Restore, then apply. You can reopen the mask or restore your original image. Removed areas remain uncut, including with inverted machining tones.</li>
-            <li>Pick Grid, Hex or Jittered layout. Jitter keeps the same clearance rules.</li>
-            <li>Select your V-bit angle. Depth = (Ø / 2) / tan(angle / 2). Set stock thickness to get a warning if a plunge would cut through.</li>
-            <li>Export SVG. The file has exact physical width/height, a <span className="font-mono text-[#00b9b3]">border</span> group and a <span className="font-mono text-[#00b9b3]">vbit-holes</span> group of circles — assign a drilling or V-carve plunge toolpath in VCarve, Aspire, Fusion 360 or Carbide Create.</li>
-          </ol>
-          <p className="text-[11px] text-[#5f6c78]">Invert preview swaps the image colours while keeping the surrounding workspace white. It never changes machining settings, the preprocessing tone inversion or SVG export geometry.</p>
-        </DialogContent>
-      </Dialog>
+      <HalftoneGuideDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );
 }

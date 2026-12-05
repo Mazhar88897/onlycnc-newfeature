@@ -1,0 +1,107 @@
+import { ArrowDownRight, ArrowUpRight, CircleDot, Grid2X2, MoveUpRight, ScanLine } from "lucide-react";
+import onlyCncsLogo from "../assets/grid-generator-logo.webp";
+import "./toolbox-home.css";
+
+const workflows = [
+  {
+    number: "01",
+    name: "Feed and Speed Grid Generator",
+    description: "Quickly create a feeds and speeds test grid to help dial-in your settings",
+    href: "/grid-generator/",
+    label: "TEST & CALIBRATE",
+    icon: Grid2X2,
+    visual: "grid",
+  },
+  {
+    number: "02",
+    name: "Halftone Generator",
+    description: "Turn an image into a machinable dot pattern with control over every pass.",
+    href: "/halftone",
+    label: "IMAGE TO TOOLPATH",
+    icon: CircleDot,
+    visual: "halftone",
+  },
+  {
+    number: "03",
+    name: "Vector Pattern Tool",
+    description: "Build precise repeating vector patterns, ready to take to the machine.",
+    href: "/vector-pattern/",
+    label: "DESIGN & REPEAT",
+    icon: ScanLine,
+    visual: "vector",
+  },
+];
+
+function PatternGraphic({ kind }: { kind: string }) {
+  if (kind === "grid") {
+    return <div className="toolbox-art art-grid" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /></div>;
+  }
+  if (kind === "halftone") {
+    return <div className="toolbox-art art-dots" aria-hidden="true"><svg viewBox="0 0 180 118" fill="none"><defs><pattern id="halftoneDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.4" fill="currentColor" /></pattern><radialGradient id="dotFade"><stop offset="0" stopColor="white" /><stop offset="1" stopColor="#777" /></radialGradient><mask id="dotMask"><ellipse cx="92" cy="59" rx="84" ry="55" fill="url(#dotFade)" /></mask></defs><rect width="180" height="118" fill="url(#halftoneDots)" mask="url(#dotMask)" /><path d="M26 90 70 43l24 26 19-19 40 40" stroke="currentColor" strokeWidth="1.2" opacity=".55" /></svg></div>;
+  }
+  return <div className="toolbox-art art-vector" aria-hidden="true"><svg viewBox="0 0 180 118" fill="none"><path d="M0 59h180M90 0v118M12 12l156 94M168 12 12 106" stroke="currentColor" strokeWidth=".7" opacity=".18" /><path d="M90 18 112 40 90 62 68 40 90 18Z M90 56l22 22-22 22-22-22 22-22Z M52 39l16 16-16 16-16-16 16-16ZM128 39l16 16-16 16-16-16 16-16Z" stroke="currentColor" strokeWidth="1.4" /><circle cx="90" cy="59" r="4" fill="currentColor" /></svg></div>;
+}
+
+export default function ToolboxHome() {
+  return (
+    <main className="toolbox-home">
+      <header className="toolbox-header">
+        <a className="toolbox-brand" href="/" aria-label="Only CNCs toolbox home">
+          <img src={onlyCncsLogo} alt="Only CNCs — Making CNC Easy" />
+          <span className="brand-divider" />
+          <span className="brand-caption">WORKSHOP<br />TOOLBOX</span>
+        </a>
+        <div className="header-status"><span className="status-light" /> BUILT FOR THE CUT</div>
+      </header>
+
+      <section className="toolbox-hero" aria-labelledby="toolbox-title">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="eyebrow-rule" /> CNC WORKFLOW SELECTOR <span className="eyebrow-index">/ 001—003</span></div>
+          <h1 id="toolbox-title">The right tool<br />for <em>the next cut.</em></h1>
+          <p className="hero-lede">From first test grid to finished pattern. Choose a workflow, dial in your settings, and make something real.</p>
+          <a className="hero-jump" href="#workflows"><span>CHOOSE A WORKFLOW</span><ArrowDownRight size={16} strokeWidth={1.7} /></a>
+        </div>
+        <div className="hero-graphic" aria-hidden="true">
+          <div className="hero-graphic-top"><span>OC / FIELD SYSTEMS</span><span>01—03</span></div>
+          <div className="hero-machining">
+            <div className="machine-ring ring-a" /><div className="machine-ring ring-b" /><div className="machine-ring ring-c" />
+            <div className="machine-cross cross-x" /><div className="machine-cross cross-y" />
+            <div className="machine-center"><span /></div>
+            <div className="machine-coordinate coord-a">X 000.00</div>
+            <div className="machine-coordinate coord-b">Y 000.00</div>
+            <div className="machine-coordinate coord-c">Z 012.70</div>
+            <div className="toolbit"><i /><b /></div>
+          </div>
+          <div className="hero-graphic-bottom"><span>WORK AREA / 300 × 300 MM</span><span className="live-mark"><i /> READY</span></div>
+        </div>
+        <div className="hero-index">01 <span>—</span> 03</div>
+      </section>
+
+      <section className="workflow-section" id="workflows" aria-labelledby="workflow-heading">
+        <div className="section-heading">
+          <div><span className="section-kicker">PICK YOUR PROCESS</span><h2 id="workflow-heading">Three ways to make it.</h2></div>
+          <p>Start with what you're making.<br />We'll take it from there.</p>
+        </div>
+        <div className="workflow-list">
+          {workflows.map(({ number, name, description, href, label, icon: Icon, visual }) => (
+            <a className={`workflow-card workflow-${visual}`} href={href} key={name}>
+              <div className="workflow-card-top"><span className="workflow-number">{number}<i /></span><span className="workflow-tag">{label}</span></div>
+              <PatternGraphic kind={visual} />
+              <div className="workflow-card-bottom">
+                <div className="workflow-copy"><span className="workflow-icon"><Icon size={15} strokeWidth={1.7} /></span><h3>{name}</h3><p>{description}</p></div>
+                <span className="workflow-launch" aria-hidden="true"><ArrowUpRight size={18} strokeWidth={1.6} /></span>
+              </div>
+              <span className="card-edge" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <footer className="toolbox-footer">
+        <div className="footer-note"><span className="footer-mark">OC</span><span>MADE FOR MAKERS.<br /><b>READY FOR THE MACHINE.</b></span></div>
+        <div className="footer-coordinate">PRECISION IS A PRACTICE <span>·</span> ONLY CNCs</div>
+        <a className="footer-up" href="#toolbox-title" aria-label="Back to top"><MoveUpRight size={15} /></a>
+      </footer>
+    </main>
+  );
+}

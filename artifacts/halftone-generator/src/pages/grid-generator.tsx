@@ -75,8 +75,8 @@ function feedUnit(unit: Unit) {
 export default function Generator() {
   useEffect(() => {
     const previousTitle = document.title;
-    const title = "Only CNCs · Grid Gcode Generator";
-    const description = "Create GRBL-compatible CNC test grids with variable feed rates and cutting depths, 2D/3D previews and reviewed G-code downloads.";
+    const title = "Only CNCs · Feed and Speed Grid Generator";
+    const description = "Quickly create a feeds and speeds test grid to help dial-in your settings";
     const updates = [
       ['meta[name="description"]', description],
       ['meta[property="og:title"]', title],
@@ -234,7 +234,7 @@ export default function Generator() {
       <div className={`${mobilePanel === "settings" ? "flex" : "hidden"} lg:flex w-full lg:w-[340px] lg:shrink-0 min-h-0 flex-1 lg:flex-none flex-col border-r border-border/60 bg-sidebar overflow-hidden`}>
         <div className="px-4 py-4 border-b border-border/60">
           <img src={onlyCncsLogo} alt="Only CNCs" className="h-[52px] w-auto mb-2" />
-          <h1 className="text-base font-bold text-foreground leading-tight">Only CNCs Testgrid Generator</h1>
+          <h1 className="text-base font-bold text-foreground leading-tight">Only CNCs Feed and Speed Grid Generator</h1>
           <p className="text-xs text-muted-foreground mt-1">GRBL-compatible cutting grid files</p>
           <button
             type="button"

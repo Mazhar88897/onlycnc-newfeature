@@ -96,7 +96,7 @@ export function GettingStartedDialog({ open, onOpenChange }: GettingStartedDialo
             <div>
               <DialogTitle className="text-base font-semibold leading-tight">{step.title}</DialogTitle>
               <DialogDescription id="getting-started-description" className="mt-1 text-xs">
-                Only CNCs Testgrid Generator · Step {stepIndex + 1} of {steps.length}
+                Only CNCs Feed and Speed Grid Generator · Step {stepIndex + 1} of {steps.length}
               </DialogDescription>
             </div>
           </div>
