@@ -185,6 +185,13 @@ export default function EditorPage() {
               <span className="text-[12.5px] text-[#00b9b3]">Vector Pattern Tool</span>
               <span className="text-[10.5px] text-[#5f6c78]">Current tool</span>
             </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-[#262c35]" />
+            <DropdownMenuItem asChild>
+              <a data-testid="link-spoilboard-generator" href="/spoilboard-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-[12.5px]">Spoilboard Generator</span>
+                <span className="text-[10.5px] text-[#5f6c78]">Plan strips, tracks and holes; export CAD/CAM vectors</span>
+              </a>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="ml-auto w-full sm:w-auto flex justify-end items-center gap-1.5 sm:gap-2">

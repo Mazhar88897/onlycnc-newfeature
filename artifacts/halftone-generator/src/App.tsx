@@ -15,6 +15,7 @@ import {
 
 const queryClient = new QueryClient();
 const GridGeneratorPage = lazy(() => import('@/pages/grid-generator'));
+const SpoilboardGeneratorPage = lazy(() => import('@/pages/spoilboard-generator'));
 
 function Router() {
   return (
@@ -24,6 +25,11 @@ function Router() {
       <Switch>
         <Route path="/" component={ToolboxHome} />
         <Route path="/halftone" component={HalftonePage} />
+        <Route path="/spoilboard-generator">
+          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading Spoilboard Generator…</div>}>
+            <SpoilboardGeneratorPage />
+          </Suspense>
+        </Route>
         <Route path="/grid-generator">
             <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading Feed and Speed Grid Generator…</div>}>
             <TooltipProvider delayDuration={500}>

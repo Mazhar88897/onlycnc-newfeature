@@ -12,9 +12,10 @@ const TOOLS = [
   { id: 'grid', testId: 'link-grid-generator', title: 'Feed and Speed Grid Generator', href: '/grid-generator/', description: 'Quickly create a feeds and speeds test grid to help dial-in your settings' },
   { id: 'halftone', testId: 'link-halftone', title: 'Halftone Generator', href: '/halftone', description: 'Image to V-bit hole pattern' },
   { id: 'vector', testId: 'link-vector-pattern', title: 'Vector Pattern Tool', href: '/vector-pattern/', description: 'Draw, repeat and trim stroke paths' },
+  { id: 'spoilboard', testId: 'link-spoilboard-generator', title: 'Spoilboard Generator', href: '/spoilboard-generator/', description: 'Plan strips, tracks and holes; export CAD/CAM vectors' },
 ] as const;
 
-export function ToolSwitcher({ current, className = '' }: { current: 'grid' | 'halftone'; className?: string }) {
+export function ToolSwitcher({ current, className = '' }: { current: 'grid' | 'halftone' | 'spoilboard'; className?: string }) {
   const selected = TOOLS.find((tool) => tool.id === current)!;
   return (
     <DropdownMenu>

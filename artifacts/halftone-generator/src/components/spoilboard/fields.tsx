@@ -1,0 +1,159 @@
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { toDisplay, fromDisplay, type Config } from '@/lib/spoilboard/project';
+
+const fmt = (n: number) => (Number.isFinite(n) ? String(Number(n.toFixed(4))) : '');
+export const DraftValidityContext = createContext<((id: string, invalid: boolean) => void) | null>(null);
+
+interface NumProps {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  unit?: Config['unit'];
+  kind?: 'length' | 'count';
+  min?: number; max?: number;
+  positive?: boolean;
+  hint?: string;
+  testId: string;
+  disabled?: boolean;
+}
+
+/** Number input that keeps a local text draft: blank or non-numeric text never reaches the model. */
+export function NumField({ label, value, onChange, unit = 'mm', kind = 'length', min, max, positive, hint, testId, disabled }: NumProps) {
+  const id = useId();
+  const reportInvalid = useContext(DraftValidityContext);
+  const shown = kind === 'length' ? toDisplay(value, unit) : value;
+  const [text, setText] = useState(fmt(shown));
+  const [error, setError] = useState<string | null>(null);
+  const unapplied = text.trim() === '' || !Number.isFinite(Number(text));
+  useEffect(() => {
+    reportInvalid?.(id, unapplied);
+    return () => reportInvalid?.(id, false);
+  }, [id, unapplied, reportInvalid]);
+  useEffect(() => {
+    if (Number(text) !== Number(fmt(shown)) || text.trim() === '') { setText(fmt(shown)); setError(null); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  const suffix = kind === 'length' ? unit : '';
+  const minD = min === undefined ? undefined : kind === 'length' ? toDisplay(min, unit) : min;
+  const maxD = max === undefined ? undefined : kind === 'length' ? toDisplay(max, unit) : max;
+  const limits = `${positive ? `> ${fmt(minD ?? 0)}` : minD !== undefined ? `≥ ${fmt(minD)}` : ''}${maxD !== undefined ? `, ≤ ${fmt(maxD)}` : ''}${kind === 'count' ? ', whole number' : ''}`;
+  const step = kind === 'count' ? 1 : unit === 'in' ? 0.01 : 1;
+  const lowerBound = positive ? Math.max(step, minD ?? 0) : minD;
+  const commit = (t: string) => {
+    setText(t);
+    if (t.trim() === '') { setError('Blank — the last valid value is still used.'); return; }
+    const n = Number(t);
+    if (!Number.isFinite(n)) { setError('Enter a finite number.'); return; }
+    let msg: string | null = null;
+    if (kind === 'count' && !Number.isInteger(n)) msg = 'Must be a whole number.';
+    else if (positive && n <= (minD ?? 0)) msg = `Must be greater than ${fmt(minD ?? 0)}.`;
+    else if (minD !== undefined && n < minD) msg = `Minimum is ${fmt(minD)}.`;
+    else if (maxD !== undefined && n > maxD) msg = `Maximum is ${fmt(maxD)}.`;
+    setError(msg);
+    onChange(kind === 'length' ? fromDisplay(n, unit) : n);
+  };
+  const nudge = (direction: -1 | 1) => {
+    const draft = text.trim() === '' ? shown : Number(text);
+    const current = Number.isFinite(draft) ? draft : shown;
+    let next = current + direction * step;
+    if (direction < 0 && maxD !== undefined && next > maxD) next = maxD;
+    if (lowerBound !== undefined) next = Math.max(next, lowerBound);
+    if (maxD !== undefined) next = Math.min(next, maxD);
+    next = kind === 'count' ? Math.round(next) : Number(next.toFixed(unit === 'in' ? 5 : 4));
+    const draftText = fmt(next);
+    setError(null);
+    commit(draftText);
+  };
+  const canDown = !disabled && Number.isFinite(Number(text)) && (lowerBound === undefined || Number(text) - step >= lowerBound - 1e-10);
+  const canUp = !disabled && (maxD === undefined || Number(text) < maxD - 1e-10);
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="block text-[11px] text-[#8a96a3] mb-1">{label}</label>
+      <div className={`flex items-center rounded-[3px] border bg-[#0b0e12] ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3]'}`}>
+        <input
+          id={id} data-testid={testId} type="number" step={step}
+          min={positive ? Math.max(step, minD ?? step) : minD}
+          max={maxD} disabled={disabled}
+          value={text} onChange={e => commit(e.target.value)}
+          aria-invalid={!!error} aria-describedby={`${id}-h`}
+          className="spoilboard-number-input w-full min-w-0 bg-transparent px-2 py-1.5 font-mono text-[12.5px] text-[#e8eef3] outline-none disabled:opacity-40"
+        />
+        <span className="flex h-[30px] shrink-0 flex-col border-l border-[#262c35]">
+          <button type="button" aria-label={`Increase ${label}`} title={`Increase ${label}`} data-testid={`button-step-up-${testId}`}
+            disabled={!canUp} onClick={() => nudge(1)} className="grid h-1/2 w-7 flex-1 place-items-center text-[#8a96a3] hover:bg-[#00b9b3]/10 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <button type="button" aria-label={`Decrease ${label}`} title={`Decrease ${label}`} data-testid={`button-step-down-${testId}`}
+            disabled={!canDown} onClick={() => nudge(-1)} className="grid h-1/2 w-7 flex-1 place-items-center text-[#8a96a3] hover:bg-[#00b9b3]/10 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </span>
+        {suffix && <span className="pr-2 font-mono text-[10.5px] text-[#5f6c78]">{suffix}</span>}
+      </div>
+      <p id={`${id}-h`} className={`mt-0.5 text-[10px] leading-snug ${error ? 'text-[#e5534b]' : 'text-[#5f6c78]'}`}>
+        {error ?? hint ?? (limits ? `Limit ${limits}` : '')}
+      </p>
+    </div>
+  );
+}
+
+export function Seg<T extends string>({ label, value, options, onChange, testId }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; testId: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="min-w-0">
+      <div className="text-[11px] text-[#8a96a3] mb-1">{label}</div>
+      <div className="flex flex-wrap gap-1">
+        {options.map(o => (
+          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} data-testid={`${testId}-${o.value}`}
+            onClick={() => onChange(o.value)}
+            className={`rounded-[3px] border px-2.5 py-1.5 text-[11.5px] transition-colors ${value === o.value ? 'border-[#00b9b3] bg-[#00b9b3]/10 text-[#5fe0db]' : 'border-[#262c35] text-[#a9b4bf] hover:border-[#3a434f]'}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Toggle({ label, checked, onChange, testId, description }: { label: string; checked: boolean; onChange: (v: boolean) => void; testId: string; description?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} data-testid={testId} onClick={() => onChange(!checked)}
+      className="flex w-full items-start gap-2.5 text-left group">
+      <span className={`mt-0.5 relative h-4 w-7 shrink-0 rounded-full border transition-colors ${checked ? 'bg-[#00b9b3] border-[#00b9b3]' : 'bg-[#0b0e12] border-[#323a45]'}`}>
+        <span className={`absolute top-[2px] h-2.5 w-2.5 rounded-full bg-[#e8eef3] transition-transform ${checked ? 'translate-x-[13px]' : 'translate-x-[2px]'}`} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[12.5px] text-[#e8eef3]">{label}</span>
+        {description && <span className="block text-[10.5px] text-[#5f6c78] leading-snug">{description}</span>}
+      </span>
+    </button>
+  );
+}
+
+export function Card({ selected, onClick, title, children, testId, disabled, note }: { selected: boolean; onClick: () => void; title: string; children: ReactNode; testId: string; disabled?: boolean; note?: string }) {
+  return (
+    <button type="button" aria-pressed={selected} data-testid={testId} disabled={disabled} onClick={onClick}
+      className={`flex flex-col gap-1.5 rounded-[3px] border p-2 text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${selected ? 'border-[#00b9b3] bg-[#00b9b3]/[0.07]' : 'border-[#262c35] hover:border-[#3a434f]'}`}>
+      <div className="aspect-[4/3] w-full rounded-[2px] bg-[#0b0e12] p-1.5">{children}</div>
+      <span className={`text-[11.5px] ${selected ? 'text-[#5fe0db]' : 'text-[#c4ced7]'}`}>{title}</span>
+      {note && <span className="text-[10px] text-[#5f6c78] leading-snug">{note}</span>}
+    </button>
+  );
+}
+
+export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="border-t border-[#1c2129] pt-3 mt-3 first:mt-0 first:border-0 first:pt-0">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5f6c78]">{title}</h3>
+        {aside}
+      </div>
+      <div className="space-y-3">{children}</div>
+    </section>
+  );
+}
+
+export function Note({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'error' }) {
+  const c = tone === 'error' ? 'border-[#e5534b]/40 bg-[#e5534b]/[0.06] text-[#f0a29d]' : tone === 'warn' ? 'border-[#e3a73b]/40 bg-[#e3a73b]/[0.06] text-[#ecc98a]' : 'border-[#262c35] bg-[#0f1318] text-[#8a96a3]';
+  return <div className={`rounded-[3px] border px-2.5 py-2 text-[11px] leading-relaxed ${c}`}>{children}</div>;
+}

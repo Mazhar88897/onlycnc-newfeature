@@ -1,0 +1,22 @@
+{
+  "format": "only-cncs-spoilboard",
+  "version": 1,
+  "stage": 5,
+  "config": {
+    "unit": "mm",
+    "board": { "width": 400, "height": 400, "origin": "top-right", "surfacing": true, "bitDiameter": 20 },
+    "tracks": { "enabled": true, "count": 1, "width": 20, "direction": "vertical", "construction": "precut", "custom": false, "widths": [] },
+    "inserts": {
+      "enabled": true, "diameter": 8, "recess": true, "recessDiameter": 12,
+      "layout": { "scope": "strip", "nx": 1, "ny": 2, "marginX": 35, "marginY": 35, "advanced": false, "offsetX": 35, "offsetY": 35, "spacingX": 80, "spacingY": 100 }
+    },
+    "dogs": {
+      "enabled": true, "diameter": 20, "pattern": "l",
+      "layout": { "scope": "board", "nx": 4, "ny": 6, "marginX": 50, "marginY": 50, "advanced": false, "offsetX": 50, "offsetY": 50, "spacingX": 96, "spacingY": 96 },
+      "nx": 3, "ny": 3, "linked": true, "offsetX": 50, "offsetY": 50, "spacingX": 96, "spacingY": 96,
+      "custom": false, "spacesX": [], "spacesY": []
+    },
+    "grid": { "enabled": true, "scope": "strip", "nx": 2, "ny": 2 },
+    "exclusions": []
+  }
+}

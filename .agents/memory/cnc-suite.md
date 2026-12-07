@@ -2,9 +2,9 @@
 name: CNC tool suite direction
 description: User's product direction and shared UI reference for additional CNC tools.
 ---
-New tools sit alongside the Grid Gcode Generator and should use its UI as the starting point. The final piece will be an initial landing page where users select which tool to use; do not treat that future page as already implemented.
+New tools sit alongside the Grid Gcode Generator and should use its UI as the starting point.
 
-**Why:** The user explicitly requested consistency across their CNC tools and described the landing page as a later piece.
+**Why:** The user explicitly requested consistency across their CNC tools.
 
 **How to apply:** Maintain the shared Only CNCs identity and compatible navigation when adding tools. Keep the halftone preview workspace white in both preview modes; the preview toggle only inverts the image's black and white appearance, independently from machining tone inversion and export.
 

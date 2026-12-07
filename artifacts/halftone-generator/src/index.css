@@ -440,6 +440,8 @@ input[type=range].rng::-moz-range-track{height:3px;background:#262c35}
 input[type=range].rng::-moz-range-progress{height:3px;background:#00b9b3}
 input[type=range].rng::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:2px;background:#e8eef3;border:2px solid #00b9b3;transition:transform .12s}
 input[type=range].rng::-moz-range-thumb{width:10px;height:10px;border-radius:2px;background:#e8eef3;border:2px solid #00b9b3}
+.spoilboard-number-input::-webkit-inner-spin-button,.spoilboard-number-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.spoilboard-number-input{-moz-appearance:textfield;appearance:textfield}
 input[type=range].rng:active::-webkit-slider-thumb{transform:scale(1.25)}
 input[type=range].rng:disabled{opacity:.35;cursor:not-allowed}
 .thin-scroll::-webkit-scrollbar{width:8px;height:8px}.thin-scroll::-webkit-scrollbar-thumb{background:#262c35;border-radius:4px}.thin-scroll::-webkit-scrollbar-track{background:transparent}
