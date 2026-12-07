@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CONFIG, fromDisplay, toDisplay, parseProject, serializeProject, type Config } from '../src/lib/spoilboard/project.ts';
 import { generateGeometry, fromCorner, originPoint, circleHitsRect } from '../src/lib/spoilboard/geometry.ts';
+import { autoSpaceInsertDogHoles, hasInsertDogOverlap } from '../src/lib/spoilboard/auto-spacing.ts';
 import { createSpoilboardSvg, OPERATIONS } from '../src/lib/spoilboard/svg.ts';
 
 const config = (): Config => structuredClone(DEFAULT_CONFIG);
@@ -248,6 +249,97 @@ test('head recess radii determine stock, track and hole collision clearance, not
   c.dogs.enabled = true; c.dogs.nx = 1; c.dogs.ny = 1; c.dogs.offsetX = 34; c.dogs.linked = false; c.dogs.offsetY = 50;
   g = generateGeometry(c); assert.ok(g.issues.some(i => i.kind === 'overlap'));
   c.inserts.recess = false; noErrors(c);
+});
+
+test('Automatic Spacing resolves insert-to-dog conflicts with one even pitch and preserves the bottom-left dog L', () => {
+  const c = config();
+  c.board = { ...c.board, width: 400, height: 400, origin: 'top-right' };
+  c.inserts.enabled = true;
+  c.inserts.diameter = 16;
+  c.inserts.recess = true;
+  c.inserts.recessDiameter = 24;
+  c.inserts.layout = { ...c.inserts.layout, nx: 1, ny: 1, advanced: true, offsetX: 350, offsetY: 350, spacingX: 60, spacingY: 60 };
+  c.dogs.enabled = true;
+  c.dogs.diameter = 20;
+  c.dogs.pattern = 'l';
+  c.dogs.nx = 3; c.dogs.ny = 3; c.dogs.linked = true; c.dogs.offsetX = 50;
+  c.dogs.offsetY = 50; c.dogs.spacingX = 60; c.dogs.spacingY = 60;
+  const original = generateGeometry(c);
+  assert.ok(hasInsertDogOverlap(original.holes));
+  const untouched = structuredClone(c);
+
+  const result = autoSpaceInsertDogHoles(c);
+  assert.deepEqual(c, untouched, 'successful calculation returns a new layout instead of mutating the saved project');
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const next = result.config;
+  const geometry = generateGeometry(next);
+  assert.deepEqual(geometry.issues, []);
+  assert.equal(hasInsertDogOverlap(geometry.holes), false);
+  assert.equal(next.inserts.layout.nx, c.inserts.layout.nx);
+  assert.equal(next.inserts.layout.ny, c.inserts.layout.ny);
+  assert.equal(next.inserts.diameter, c.inserts.diameter);
+  assert.equal(next.inserts.recessDiameter, c.inserts.recessDiameter);
+  assert.equal(next.dogs.nx, c.dogs.nx);
+  assert.equal(next.dogs.ny, c.dogs.ny);
+  assert.equal(next.dogs.pattern, 'l');
+  assert.equal(next.dogs.linked, true);
+  assert.equal(next.dogs.custom, false);
+  assert.equal(next.inserts.layout.spacingX, result.spacing);
+  assert.equal(next.inserts.layout.spacingY, result.spacing);
+  assert.equal(next.dogs.spacingX, result.spacing);
+  assert.equal(next.dogs.spacingY, result.spacing);
+  const firstDog = geometry.holes.find(h => h.kind === 'dog')!;
+  assert.equal(firstDog.x, next.dogs.offsetX);
+  assert.equal(firstDog.y, next.dogs.offsetX);
+  assert.ok(firstDog.x > 0 && firstDog.y > 0, 'the L stays referenced from physical bottom-left even with a top-right general origin');
+});
+
+test('Automatic Spacing aligns insert and dog grid pitches and retains excluded holes', () => {
+  const c = config();
+  c.board.width = 400; c.board.height = 400;
+  c.inserts.enabled = true;
+  c.inserts.layout = { ...c.inserts.layout, nx: 2, ny: 3, advanced: true, offsetX: 40, offsetY: 40, spacingX: 80, spacingY: 80 };
+  c.dogs.enabled = true;
+  c.dogs.pattern = 'grid';
+  c.dogs.layout = { ...c.dogs.layout, nx: 3, ny: 2, advanced: true, offsetX: 40, offsetY: 40, spacingX: 80, spacingY: 80 };
+  c.exclusions = [generateGeometry(c).holes.find(h => h.kind === 'insert')!.id];
+  assert.ok(hasInsertDogOverlap(generateGeometry(c).holes));
+
+  const result = autoSpaceInsertDogHoles(c);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const geometry = generateGeometry(result.config);
+  assert.deepEqual(geometry.issues, []);
+  assert.equal(result.config.exclusions.length, 1);
+  assert.ok(geometry.holes.find(h => h.id === result.config.exclusions[0])?.excluded);
+  assert.equal(result.config.dogs.layout.spacingX, result.spacing);
+  assert.equal(result.config.dogs.layout.spacingY, result.spacing);
+  assert.equal(result.config.inserts.layout.spacingX, result.spacing);
+  assert.equal(result.config.inserts.layout.spacingY, result.spacing);
+});
+
+test('Automatic Spacing uses the full insert head-recess radius and leaves impossible layouts unchanged', () => {
+  const c = config();
+  c.board.width = 300; c.board.height = 300;
+  c.inserts.enabled = true; c.inserts.diameter = 8; c.inserts.recess = true; c.inserts.recessDiameter = 34;
+  c.inserts.layout = { ...c.inserts.layout, nx: 2, ny: 2, advanced: true, offsetX: 40, offsetY: 40, spacingX: 60, spacingY: 60 };
+  c.dogs.enabled = true; c.dogs.diameter = 10; c.dogs.nx = 2; c.dogs.ny = 2; c.dogs.linked = true; c.dogs.offsetX = 40;
+  assert.ok(hasInsertDogOverlap(generateGeometry(c).holes));
+  const result = autoSpaceInsertDogHoles(c);
+  assert.equal(result.ok, true);
+  if (result.ok) assert.ok(result.spacing >= 34.1);
+
+  const impossible = config();
+  impossible.board.width = 20; impossible.board.height = 20;
+  impossible.inserts.enabled = true; impossible.inserts.diameter = 20;
+  impossible.inserts.layout = { ...impossible.inserts.layout, nx: 1, ny: 1, advanced: true, offsetX: 10, offsetY: 10 };
+  impossible.dogs.enabled = true; impossible.dogs.diameter = 20; impossible.dogs.nx = 1; impossible.dogs.ny = 1;
+  impossible.dogs.offsetX = 10; impossible.dogs.offsetY = 10;
+  const untouched = structuredClone(impossible);
+  const failed = autoSpaceInsertDogHoles(impossible);
+  assert.equal(failed.ok, false);
+  assert.deepEqual(impossible, untouched, 'failure must not mutate the supplied configuration');
 });
 
 test('explicit exclusions remove paired bore/recess only, are reversible, and never follow moved holes', () => {

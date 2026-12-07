@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FolderOpen, Save, Check, AlertTriangle } from 'lucide-react';
 import onlyCncsLogo from '@/assets/grid-generator-logo.webp';
 import { ToolSwitcher } from '@/components/tool-switcher';
-import { STAGES, DEFAULT_CONFIG, DRAFT_KEY, configSchema, serializeProject, parseProject, type Config } from '@/lib/spoilboard/project';
+import { STAGES, DEFAULT_CONFIG, DRAFT_KEY, configSchema, serializeProject, parseProject, toDisplay, type Config } from '@/lib/spoilboard/project';
 import { generateGeometry, type Geometry } from '@/lib/spoilboard/geometry';
+import { autoSpaceInsertDogHoles, hasInsertDogOverlap } from '@/lib/spoilboard/auto-spacing';
 import { BoardStage, TracksStage } from '@/components/spoilboard/stages-setup';
 import { InsertsStage, DogsStage, GridStage } from '@/components/spoilboard/stages-holes';
 import { ReviewStage, download } from '@/components/spoilboard/review';
@@ -42,6 +43,7 @@ export default function SpoilboardGenerator() {
   const [banner, setBanner] = useState<Banner>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'settings' | 'preview'>('settings');
+  const [automaticSpacingRestore, setAutomaticSpacingRestore] = useState<Config | null>(null);
   const [unappliedInputs, setUnappliedInputs] = useState<Set<string>>(() => new Set());
   const reportInvalid = useCallback((id: string, invalid: boolean) => {
     setUnappliedInputs(previous => {
@@ -84,8 +86,31 @@ export default function SpoilboardGenerator() {
     }
   }, [config, stage, schemaOk, ready]);
 
-  const update = useCallback((fn: (d: Config) => void) => setConfig(c => { const d = structuredClone(c); fn(d); return d; }), []);
+  const update = useCallback((fn: (d: Config) => void) => {
+    setAutomaticSpacingRestore(null);
+    setConfig(c => { const d = structuredClone(c); fn(d); return d; });
+  }, []);
   const geometry = useMemo(() => generateGeometry(config), [config]);
+  const autoSpacingAvailable = useMemo(() => hasInsertDogOverlap(geometry.holes), [geometry.holes]);
+  const applyAutomaticSpacing = useCallback(() => {
+    const result = autoSpaceInsertDogHoles(config);
+    if (!result.ok) {
+      setBanner({ tone: 'warn', text: result.message });
+      return;
+    }
+    setAutomaticSpacingRestore(config);
+    setConfig(result.config);
+    setBanner({
+      tone: 'info',
+      text: `Automatic Spacing applied: insert and dog holes now use an even ${Number(toDisplay(result.spacing, config.unit).toFixed(3))} ${config.unit} centre spacing. Counts and diameters were kept; check the adjusted offsets and remaining warnings before export.`,
+    });
+  }, [config]);
+  const restoreAutomaticSpacing = () => {
+    if (!automaticSpacingRestore) return;
+    setConfig(automaticSpacingRestore);
+    setAutomaticSpacingRestore(null);
+    setBanner({ tone: 'info', text: 'The previous hole layout has been restored.' });
+  };
   const currentPreview = { g: geometry, machined: config.tracks.enabled && config.tracks.construction === 'machined', vertical: config.tracks.direction === 'vertical' };
   const lastValid = useRef<{ g: Geometry; machined: boolean; vertical: boolean }>(currentPreview);
   if (geometry.structurallyValid) lastValid.current = currentPreview;
@@ -114,6 +139,7 @@ export default function SpoilboardGenerator() {
     try {
       if (file.size > 1_000_000) throw new Error('Choose a spoilboard project under 1 MB. Your current project was not changed.');
       const p = parseProject(await file.text());
+      setAutomaticSpacingRestore(null);
       setConfig(p.config); setStage(p.stage);
       const g = generateGeometry(p.config);
       setBanner(g.issues.length ? { tone: 'warn', text: `Opened ${file.name}. It has ${g.issues.length} geometry issue(s) to resolve before export.` } : { tone: 'info', text: `Opened ${file.name}.` });
@@ -171,7 +197,7 @@ export default function SpoilboardGenerator() {
               <span className="font-mono text-[10px] text-[#5f6c78]">{stage + 1} / 6</span>
             </div>
             <div className="mb-3 space-y-2">
-              {banner && <div data-testid="status-banner" role="status"><Note tone={banner.tone}><span className="flex items-start justify-between gap-2">{banner.text}<button type="button" data-testid="button-dismiss-banner" onClick={() => setBanner(null)} className="shrink-0 underline">Dismiss</button></span></Note></div>}
+              {banner && <div data-testid="status-banner" role="status"><Note tone={banner.tone}><span className="flex flex-wrap items-start justify-between gap-2"><span>{banner.text}</span><span className="flex shrink-0 gap-2">{automaticSpacingRestore && <button type="button" data-testid="button-restore-automatic-spacing" onClick={restoreAutomaticSpacing} className="underline">Restore previous spacing</button>}<button type="button" data-testid="button-dismiss-banner" onClick={() => setBanner(null)} className="underline">Dismiss</button></span></span></Note></div>}
               {storageError && <div data-testid="status-storage"><Note tone="warn">{storageError}</Note></div>}
               {!schemaOk && <div data-testid="status-unsaved"><Note tone="warn"><span className="inline-flex gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />Some values are outside their limits. These edits are not autosaved or savable until fixed; the last valid draft is kept.</span></Note></div>}
               {unappliedInputs.size > 0 && <Note tone="warn">Finish or correct blank/non-numeric inputs. The preview and saved draft still use the last numeric values.</Note>}
@@ -181,8 +207,8 @@ export default function SpoilboardGenerator() {
             {stage === 2 && <InsertsStage {...props} />}
             {stage === 3 && <DogsStage {...props} />}
             {stage === 4 && <GridStage {...props} />}
-            {stage === 5 && <ReviewStage c={config} g={geometry} update={update} onEdit={go} onExclude={exclude} />}
-            {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} showStageLink={false} testId="stage-issues" /></div>}
+            {stage === 5 && <ReviewStage c={config} g={geometry} update={update} onEdit={go} onExclude={exclude} onAutoSpacing={autoSpacingAvailable ? applyAutomaticSpacing : undefined} />}
+            {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} onAutoSpacing={autoSpacingAvailable ? applyAutomaticSpacing : undefined} showStageLink={false} testId="stage-issues" /></div>}
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 bg-[#0e1115] px-4 py-2.5">
             <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-3 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
