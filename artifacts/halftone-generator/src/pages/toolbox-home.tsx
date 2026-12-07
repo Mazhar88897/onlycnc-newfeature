@@ -49,7 +49,30 @@ function PatternGraphic({ kind }: { kind: string }) {
     return <div className="toolbox-art art-grid" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /></div>;
   }
   if (kind === "halftone") {
-    return <div className="toolbox-art art-dots" aria-hidden="true"><svg viewBox="0 0 180 118" fill="none"><defs><pattern id="halftoneDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.4" fill="currentColor" /></pattern><radialGradient id="dotFade"><stop offset="0" stopColor="white" /><stop offset="1" stopColor="#777" /></radialGradient><mask id="dotMask"><ellipse cx="92" cy="59" rx="84" ry="55" fill="url(#dotFade)" /></mask></defs><rect width="180" height="118" fill="url(#halftoneDots)" mask="url(#dotMask)" /><path d="M26 90 70 43l24 26 19-19 40 40" stroke="currentColor" strokeWidth="1.2" opacity=".55" /></svg></div>;
+    return (
+      <div className="toolbox-art art-dots" aria-hidden="true">
+        <svg viewBox="0 0 180 118" fill="none">
+          <defs>
+            <pattern id="halftoneCatDots" width="5" height="5" patternUnits="userSpaceOnUse">
+              <circle cx="1.5" cy="1.5" r="1.15" fill="currentColor" />
+            </pattern>
+            <mask id="halftoneCatMask">
+              <rect width="180" height="118" fill="black" />
+              <path d="M54 47 55 24Q55 18 60 22L76 36Q90 30 104 36L120 22Q125 18 125 24L126 47Q134 60 129 76C124 94 108 107 90 107S56 94 51 76Q46 60 54 47Z" fill="white" />
+            </mask>
+          </defs>
+          <g transform="translate(90 61) scale(1.14) translate(-90 -61)">
+            <rect width="180" height="118" fill="url(#halftoneCatDots)" mask="url(#halftoneCatMask)" />
+            <path d="M54 47 55 24Q55 18 60 22L76 36Q90 30 104 36L120 22Q125 18 125 24L126 47Q134 60 129 76C124 94 108 107 90 107S56 94 51 76Q46 60 54 47Z" stroke="currentColor" strokeWidth=".8" opacity=".75" />
+            <path d="M63 61Q71 53 80 61Q71 69 63 61ZM100 61Q109 53 117 61Q109 69 100 61Z" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
+            <circle cx="72" cy="61" r="2" fill="currentColor" />
+            <circle cx="108" cy="61" r="2" fill="currentColor" />
+            <path d="m86 72 4-3 4 3-4 3-4-3Zm4 3v4m0 0q-4 5-8 0m8 0q4 5 8 0" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M64 74 48 71m16 7-17 2m54-6 16-3m-16 7 17 2" stroke="currentColor" strokeWidth=".7" opacity=".72" />
+          </g>
+        </svg>
+      </div>
+    );
   }
   return (
     <div className="toolbox-art art-vector" aria-hidden="true">
