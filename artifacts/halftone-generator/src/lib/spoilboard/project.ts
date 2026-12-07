@@ -36,6 +36,9 @@ export const configSchema = z.object({
     offsetX: length, offsetY: length, spacingX: positive, spacingY: positive,
     custom: z.boolean(), spacesX: z.array(positive).max(29), spacesY: z.array(positive).max(29),
   }).strict(),
+  safety: z.object({
+    minimumEdgeWeb: length.default(10),
+  }).strict().default({ minimumEdgeWeb: 10 }),
   grid: z.object({
     enabled: z.boolean(), scope: z.enum(['board', 'strip']),
     nx: z.number().int().min(0).max(50), ny: z.number().int().min(0).max(50),
@@ -52,6 +55,7 @@ export const DEFAULT_CONFIG: Config = {
   tracks: { enabled: false, count: 3, width: 19, direction: 'vertical', construction: 'precut', custom: false, widths: [] },
   inserts: { enabled: false, diameter: 8, recess: false, recessDiameter: 12, layout: { scope: 'board', nx: 3, ny: 5, marginX: 35, marginY: 35, advanced: false, offsetX: 35, offsetY: 35, spacingX: 80, spacingY: 100 } },
   dogs: { enabled: false, diameter: 20, pattern: 'l', layout: { scope: 'board', nx: 4, ny: 6, marginX: 50, marginY: 50, advanced: false, offsetX: 50, offsetY: 50, spacingX: 96, spacingY: 96 }, nx: 5, ny: 7, linked: true, offsetX: 50, offsetY: 50, spacingX: 96, spacingY: 96, custom: false, spacesX: [], spacesY: [] },
+  safety: { minimumEdgeWeb: 10 },
   grid: { enabled: false, scope: 'board', nx: 5, ny: 8, borderEnabled: false, borderInset: 20 },
   exclusions: [],
 };

@@ -251,19 +251,19 @@ test('head recess radii determine stock, track and hole collision clearance, not
   c.inserts.recess = false; noErrors(c);
 });
 
-test('Automatic Spacing resolves insert-to-dog conflicts with one even pitch and preserves the bottom-left dog L', () => {
+test('Automatic Spacing recentres patterns, keeps independent pitches, and preserves the safe bottom-left dog L', () => {
   const c = config();
   c.board = { ...c.board, width: 400, height: 400, origin: 'top-right' };
   c.inserts.enabled = true;
   c.inserts.diameter = 16;
   c.inserts.recess = true;
   c.inserts.recessDiameter = 24;
-  c.inserts.layout = { ...c.inserts.layout, nx: 1, ny: 1, advanced: true, offsetX: 350, offsetY: 350, spacingX: 60, spacingY: 60 };
+  c.inserts.layout = { ...c.inserts.layout, nx: 1, ny: 1, advanced: true, offsetX: 350, offsetY: 350, spacingX: 80, spacingY: 110 };
   c.dogs.enabled = true;
   c.dogs.diameter = 20;
   c.dogs.pattern = 'l';
   c.dogs.nx = 3; c.dogs.ny = 3; c.dogs.linked = true; c.dogs.offsetX = 50;
-  c.dogs.offsetY = 50; c.dogs.spacingX = 60; c.dogs.spacingY = 60;
+  c.dogs.offsetY = 50; c.dogs.spacingX = 70; c.dogs.spacingY = 90;
   const original = generateGeometry(c);
   assert.ok(hasInsertDogOverlap(original.holes));
   const untouched = structuredClone(c);
@@ -285,14 +285,21 @@ test('Automatic Spacing resolves insert-to-dog conflicts with one even pitch and
   assert.equal(next.dogs.pattern, 'l');
   assert.equal(next.dogs.linked, true);
   assert.equal(next.dogs.custom, false);
-  assert.equal(next.inserts.layout.spacingX, result.spacing);
-  assert.equal(next.inserts.layout.spacingY, result.spacing);
-  assert.equal(next.dogs.spacingX, result.spacing);
-  assert.equal(next.dogs.spacingY, result.spacing);
+  assert.equal(next.inserts.layout.spacingX, result.spacingX);
+  assert.equal(next.inserts.layout.spacingY, result.spacingY);
+  assert.equal(next.dogs.spacingX, result.spacingX);
+  assert.equal(next.dogs.spacingY, result.spacingY);
+  assert.equal(result.spacingX, 75);
+  assert.equal(result.spacingY, 100);
   const firstDog = geometry.holes.find(h => h.kind === 'dog')!;
   assert.equal(firstDog.x, next.dogs.offsetX);
   assert.equal(firstDog.y, next.dogs.offsetX);
-  assert.ok(firstDog.x > 0 && firstDog.y > 0, 'the L stays referenced from physical bottom-left even with a top-right general origin');
+  assert.equal(firstDog.x, 50, 'the L retains its chosen bottom-left position');
+  assert.equal(firstDog.y, 50, 'the L retains its chosen bottom-left position even with a top-right general origin');
+  assert.ok(firstDog.x - firstDog.radius >= next.safety.minimumEdgeWeb);
+  assert.ok(firstDog.y - firstDog.radius >= next.safety.minimumEdgeWeb);
+  const insert = geometry.holes.find(h => h.kind === 'insert')!;
+  assert.ok(Math.min(insert.x, insert.y, next.board.width - insert.x, next.board.height - insert.y) - insert.headRadius >= next.safety.minimumEdgeWeb);
 });
 
 test('Automatic Spacing aligns insert and dog grid pitches and retains excluded holes', () => {
@@ -313,10 +320,47 @@ test('Automatic Spacing aligns insert and dog grid pitches and retains excluded 
   assert.deepEqual(geometry.issues, []);
   assert.equal(result.config.exclusions.length, 1);
   assert.ok(geometry.holes.find(h => h.id === result.config.exclusions[0])?.excluded);
-  assert.equal(result.config.dogs.layout.spacingX, result.spacing);
-  assert.equal(result.config.dogs.layout.spacingY, result.spacing);
-  assert.equal(result.config.inserts.layout.spacingX, result.spacing);
-  assert.equal(result.config.inserts.layout.spacingY, result.spacing);
+  assert.equal(result.config.dogs.layout.spacingX, result.spacingX);
+  assert.equal(result.config.dogs.layout.spacingY, result.spacingY);
+  assert.equal(result.config.inserts.layout.spacingX, result.spacingX);
+  assert.equal(result.config.inserts.layout.spacingY, result.spacingY);
+  assert.equal(result.config.inserts.layout.offsetX, (c.board.width - (c.inserts.layout.nx - 1) * result.spacingX) / 2);
+  assert.equal(result.config.inserts.layout.offsetY, (c.board.height - (c.inserts.layout.ny - 1) * result.spacingY) / 2);
+});
+
+test('Automatic Spacing centres per-strip patterns while preserving safe webs and the screenshot-style layout', () => {
+  const c = config();
+  c.board.width = 900; c.board.height = 600;
+  c.safety.minimumEdgeWeb = 15;
+  c.tracks.enabled = true; c.tracks.count = 5; c.tracks.width = 20; c.tracks.direction = 'vertical'; c.tracks.construction = 'precut';
+  c.inserts.enabled = true; c.inserts.diameter = 8; c.inserts.recess = true; c.inserts.recessDiameter = 16;
+  c.inserts.layout = { ...c.inserts.layout, scope: 'strip', nx: 2, ny: 6, advanced: true, offsetX: 35, offsetY: 63, spacingX: 97, spacingY: 90 };
+  c.dogs.enabled = true; c.dogs.pattern = 'l'; c.dogs.diameter = 20; c.dogs.nx = 1; c.dogs.ny = 1;
+  c.dogs.linked = false; c.dogs.offsetX = 35; c.dogs.offsetY = 63;
+  c.dogs.spacingX = 96; c.dogs.spacingY = 96;
+  assert.ok(hasInsertDogOverlap(generateGeometry(c).holes));
+
+  const result = autoSpaceInsertDogHoles(c);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const geometry = generateGeometry(result.config);
+  assert.deepEqual(geometry.issues, []);
+  assert.equal(result.config.inserts.layout.scope, 'strip');
+  assert.equal(result.config.inserts.layout.nx, 2);
+  assert.equal(result.config.inserts.layout.ny, 6);
+  assert.notEqual(result.spacingX, result.spacingY, 'X and Y are balanced independently');
+  assert.equal(result.config.dogs.offsetX, 35);
+  assert.equal(result.config.dogs.offsetY, 63);
+
+  for (const strip of geometry.strips) {
+    const holes = geometry.holes.filter(h => h.kind === 'insert' && h.x >= strip.x && h.x <= strip.x + strip.width);
+    assert.equal(holes.length, 12);
+    const xs = holes.map(h => h.x - strip.x).sort((a, b) => a - b);
+    assert.ok(Math.abs(xs[0]! - (strip.width - xs.at(-1)!)) < 1e-6, 'each strip has balanced left and right margins');
+    assert.ok(Math.min(xs[0]!, strip.width - xs.at(-1)!) - result.config.inserts.recessDiameter / 2 >= result.config.safety.minimumEdgeWeb - 1e-7);
+  }
+  const insertYs = geometry.holes.filter(h => h.kind === 'insert').map(h => h.y).sort((a, b) => a - b);
+  assert.ok(Math.abs(insertYs[0]! - (c.board.height - insertYs.at(-1)!)) < 1e-6, 'rows are centred on the board height');
 });
 
 test('Automatic Spacing uses the full insert head-recess radius and leaves impossible layouts unchanged', () => {
@@ -328,7 +372,12 @@ test('Automatic Spacing uses the full insert head-recess radius and leaves impos
   assert.ok(hasInsertDogOverlap(generateGeometry(c).holes));
   const result = autoSpaceInsertDogHoles(c);
   assert.equal(result.ok, true);
-  if (result.ok) assert.ok(result.spacing >= 34.1);
+  if (result.ok) {
+    const holes = generateGeometry(result.config).holes;
+    assert.ok(result.spacingX >= 34.1);
+    assert.ok(holes.filter(h => h.kind === 'insert').every(h =>
+      Math.min(h.x, h.y, result.config.board.width - h.x, result.config.board.height - h.y) - h.headRadius >= result.config.safety.minimumEdgeWeb - 1e-7));
+  }
 
   const impossible = config();
   impossible.board.width = 20; impossible.board.height = 20;
@@ -340,6 +389,13 @@ test('Automatic Spacing uses the full insert head-recess radius and leaves impos
   const failed = autoSpaceInsertDogHoles(impossible);
   assert.equal(failed.ok, false);
   assert.deepEqual(impossible, untouched, 'failure must not mutate the supplied configuration');
+});
+
+test('version 1 projects without an edge-web setting receive the safe 10 mm default', () => {
+  const project = JSON.parse(serializeProject(config(), 0));
+  delete project.config.safety;
+  const parsed = parseProject(JSON.stringify(project));
+  assert.equal(parsed.config.safety.minimumEdgeWeb, 10);
 });
 
 test('explicit exclusions remove paired bore/recess only, are reversible, and never follow moved holes', () => {

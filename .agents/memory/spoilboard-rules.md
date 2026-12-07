@@ -25,3 +25,9 @@ Use the Fusion reference's physical appearance: long strips, narrow recessed tra
 **Why:** The user explicitly supplied this visual reference for the spoilboard preview.
 
 **How to apply:** Keep preview depth assumptions illustrative and separate from machining instructions.
+
+Automatic hole spacing must centre patterns within the usable board/strip area, keep X and Y pitches independent, and honour the user's minimum material web beyond the widest hole or recess. Do not push layouts toward edges to escape collisions.
+
+**Why:** The user rejected edge-biased, visually unbalanced hole placement and asked for a configurable minimum edge distance.
+
+**How to apply:** Use symmetric safe margins and preserve counts and pattern orientation; if a balanced safe layout cannot resolve overlaps, make no change and explain why.

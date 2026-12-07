@@ -1,13 +1,12 @@
-import type { Config, Layout } from './project.ts';
+import { toDisplay, type Config, type Layout } from './project.ts';
 import { fromCorner, generateGeometry, type Geometry, type Hole, type Point, type Rect } from './geometry.ts';
 
 const CLEARANCE_MM = 0.1;
-const EDGE_CLEARANCE_MM = 0.05;
-const SPACING_SAMPLES = 64;
+const MAX_PITCH_MM = 10000;
 
 type HolePoint = Point & { radius: number; kind: Hole['kind'] };
 export type AutoSpacingResult =
-  | { ok: true; config: Config; spacing: number }
+  | { ok: true; config: Config; spacingX: number; spacingY: number }
   | { ok: false; message: string };
 
 function effectiveRadius(config: Config, kind: Hole['kind']) {
@@ -21,12 +20,17 @@ function regionsFor(config: Config, geometry: Geometry, layout: Layout): Rect[] 
     : [geometry.board];
 }
 
+function centeredOffset(size: number, count: number, spacing: number) {
+  return count === 1 ? size / 2 : (size - (count - 1) * spacing) / 2;
+}
+
 function layoutPositions(
   config: Config,
   layout: Layout,
   regions: Rect[],
   radius: number,
-  spacing: number,
+  spacingX: number,
+  spacingY: number,
   offsetX: number,
   offsetY: number,
   kind: Hole['kind'],
@@ -35,7 +39,7 @@ function layoutPositions(
   for (const region of regions) {
     for (let yIndex = 0; yIndex < layout.ny; yIndex++) {
       for (let xIndex = 0; xIndex < layout.nx; xIndex++) {
-        const local = fromCorner(offsetX + xIndex * spacing, offsetY + yIndex * spacing, region, config.board.origin);
+        const local = fromCorner(offsetX + xIndex * spacingX, offsetY + yIndex * spacingY, region, config.board.origin);
         holes.push({ ...local, radius, kind });
       }
     }
@@ -43,30 +47,23 @@ function layoutPositions(
   return holes;
 }
 
-function dogLPositions(config: Config, spacing: number, offsetX: number, offsetY: number): HolePoint[] {
+function dogLPositions(config: Config, spacingX: number, spacingY: number, offsetX: number, offsetY: number): HolePoint[] {
   const radius = effectiveRadius(config, 'dog');
   const holes: HolePoint[] = [];
-  for (let x = 0; x < config.dogs.nx; x++) holes.push({ x: offsetX + x * spacing, y: offsetY, radius, kind: 'dog' });
-  for (let y = 1; y < config.dogs.ny; y++) holes.push({ x: offsetX, y: offsetY + y * spacing, radius, kind: 'dog' });
+  for (let x = 0; x < config.dogs.nx; x++) holes.push({ x: offsetX + x * spacingX, y: offsetY, radius, kind: 'dog' });
+  for (let y = 1; y < config.dogs.ny; y++) holes.push({ x: offsetX, y: offsetY + y * spacingY, radius, kind: 'dog' });
   return holes;
 }
 
-function valuesInRange(min: number, max: number, preferred: number): number[] {
-  if (max < min - 1e-7) return [];
-  const clamp = (value: number) => Math.max(min, Math.min(max, value));
-  return [...new Set([clamp(preferred), min, min + (max - min) * 0.25, (min + max) / 2, min + (max - min) * 0.75, max]
-    .map(value => Number(value.toFixed(4))))];
+function maximumCenteredPitch(regions: Rect[], count: number, axis: 'x' | 'y', edgeCenterDistance: number) {
+  const sizes = regions.map(region => axis === 'x' ? region.width : region.height);
+  if (count <= 1) return sizes.every(size => size >= 2 * edgeCenterDistance) ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  return Math.min(...sizes.map(size => (size - 2 * edgeCenterDistance) / (count - 1)));
 }
 
-function evenlySpacedOffsets(size: number, count: number, radius: number, spacing: number, preferred: number): number[] {
-  const min = radius + EDGE_CLEARANCE_MM;
-  const max = size - radius - EDGE_CLEARANCE_MM - (count - 1) * spacing;
-  const values = valuesInRange(min, max, preferred);
-  return count === 1 ? [...new Set([values[0], values[3], values[1], values.at(-1)].filter((value): value is number => value !== undefined))] : values;
-}
-
-function maxPitch(size: number, count: number, radius: number) {
-  return count <= 1 ? Number.POSITIVE_INFINITY : (size - 2 * (radius + EDGE_CLEARANCE_MM)) / (count - 1);
+function maximumLSpacing(boardSize: number, count: number, offset: number, edgeCenterDistance: number) {
+  if (count <= 1) return offset + edgeCenterDistance <= boardSize ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  return (boardSize - offset - edgeCenterDistance) / (count - 1);
 }
 
 function hasAnyOverlap(holes: HolePoint[]): boolean {
@@ -125,146 +122,167 @@ function withRemappedExclusions(previous: Geometry, next: Geometry, exclusions: 
   return [...mapped];
 }
 
-function crossProduct<T>(values: T[][], visit: (picked: T[]) => boolean): boolean {
-  const picked: T[] = [];
-  const walk = (index: number): boolean => {
-    if (index === values.length) return visit(picked);
-    for (const value of values[index]!) {
-      picked.push(value);
-      if (walk(index + 1)) return true;
-      picked.pop();
+function average(values: number[]) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function candidatePitches(minimum: number, maximum: number, preferred: number): number[] {
+  if (maximum < minimum - 1e-7) return [];
+  const target = Math.max(minimum, Math.min(maximum, preferred));
+  const values = new Set<number>([target]);
+  if (Number.isFinite(maximum)) values.add(maximum);
+  values.add(minimum);
+  const deltas = [0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100];
+  for (const delta of deltas) {
+    for (const candidate of [target - delta, target + delta]) {
+      if (candidate >= minimum - 1e-7 && candidate <= maximum + 1e-7) values.add(Number(candidate.toFixed(3)));
     }
-    return false;
-  };
-  return walk(0);
+  }
+  return [...values]
+    .filter(value => value >= minimum - 1e-7 && value <= maximum + 1e-7)
+    .sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || b - a);
+}
+
+function customSpacingAverage(spaces: number[], fallback: number) {
+  return spaces.length ? average(spaces) : fallback;
 }
 
 /**
- * Find one shared, even pitch for insert and dog holes. The action is explicit:
- * it may switch grid layouts to regular spacing and shift their offsets, but it
- * never changes counts, diameters, track geometry, or the physical bottom-left
- * reference of the dog-hole L.
+ * Rebalance insert and dog layouts around each board/strip centre. Per-axis
+ * pitches remain independent; the configured edge web is retained around the
+ * widest hole or recess. The dog L stays referenced from physical bottom-left.
  */
 export function autoSpaceInsertDogHoles(config: Config): AutoSpacingResult {
   const initial = generateGeometry(config);
   if (!initial.structurallyValid) return { ok: false, message: 'Fix invalid layout values before using Automatic Spacing. No settings were changed.' };
   if (!hasInsertDogOverlap(initial.holes)) return { ok: false, message: 'There is no active insert-and-dog overlap to resolve. No settings were changed.' };
 
+  const edgeWeb = config.safety.minimumEdgeWeb;
   const insertRadius = effectiveRadius(config, 'insert');
   const dogRadius = effectiveRadius(config, 'dog');
-  const minimumPitch = 2 * Math.max(insertRadius, dogRadius) + CLEARANCE_MM;
+  const insertReserve = insertRadius + edgeWeb;
+  const dogReserve = dogRadius + edgeWeb;
   const insertRegions = regionsFor(config, initial, config.inserts.layout);
-  const pitchLimits = [
-    ...insertRegions.flatMap(region => [maxPitch(region.width, config.inserts.layout.nx, insertRadius), maxPitch(region.height, config.inserts.layout.ny, insertRadius)]),
-  ];
-  if (config.dogs.pattern === 'grid') {
-    const dogRegions = regionsFor(config, initial, config.dogs.layout);
-    pitchLimits.push(...dogRegions.flatMap(region => [maxPitch(region.width, config.dogs.layout.nx, dogRadius), maxPitch(region.height, config.dogs.layout.ny, dogRadius)]));
-  } else {
-    pitchLimits.push(maxPitch(initial.board.width, config.dogs.nx, dogRadius), maxPitch(initial.board.height, config.dogs.ny, dogRadius));
-  }
-
-  const finiteLimits = pitchLimits.filter(Number.isFinite);
-  const previousPitch = Math.max(
-    config.inserts.layout.spacingX, config.inserts.layout.spacingY,
-    config.dogs.pattern === 'grid' ? config.dogs.layout.spacingX : config.dogs.spacingX,
-    config.dogs.pattern === 'grid' ? config.dogs.layout.spacingY : config.dogs.spacingY,
-  );
-  const maximumPitch = Math.min(10000, finiteLimits.length ? Math.min(...finiteLimits) : Math.max(minimumPitch, previousPitch));
-  if (maximumPitch < minimumPitch - 1e-7) {
-    return { ok: false, message: 'The current hole counts and diameters cannot fit with safe spacing on this board. Reduce counts or hole sizes, then try again. No settings were changed.' };
-  }
-
-  const insertSize = (axis: 'x' | 'y') => Math.min(...insertRegions.map(region => axis === 'x' ? region.width : region.height));
-  const insertPreferred = (axis: 'x' | 'y') => config.inserts.layout.advanced
-    ? axis === 'x' ? config.inserts.layout.offsetX : config.inserts.layout.offsetY
-    : axis === 'x' ? config.inserts.layout.marginX : config.inserts.layout.marginY;
   const dogRegions = config.dogs.pattern === 'grid' ? regionsFor(config, initial, config.dogs.layout) : [];
-  const dogGridSize = (axis: 'x' | 'y') => Math.min(...dogRegions.map(region => axis === 'x' ? region.width : region.height));
-  const dogGridPreferred = (axis: 'x' | 'y') => config.dogs.layout.advanced
-    ? axis === 'x' ? config.dogs.layout.offsetX : config.dogs.layout.offsetY
-    : axis === 'x' ? config.dogs.layout.marginX : config.dogs.layout.marginY;
-  const dogCornerOffset = config.dogs.linked ? config.dogs.offsetX : config.dogs.offsetY;
-  const pitchSteps = 80;
+  const axis = (name: 'x' | 'y') => name === 'x' ? 'width' : 'height';
+  const minSize = (regions: Rect[], name: 'x' | 'y') => Math.min(...regions.map(region => region[axis(name)]));
+  const previousDogsX = config.dogs.pattern === 'grid'
+    ? config.dogs.layout.spacingX
+    : customSpacingAverage(config.dogs.spacesX, config.dogs.spacingX);
+  const previousDogsY = config.dogs.pattern === 'grid'
+    ? config.dogs.layout.spacingY
+    : customSpacingAverage(config.dogs.spacesY, config.dogs.spacingY);
+  const preferredX = average([config.inserts.layout.spacingX, previousDogsX]);
+  const preferredY = average([config.inserts.layout.spacingY, previousDogsY]);
 
-  for (let step = 0; step <= pitchSteps; step++) {
-    const rawPitch = maximumPitch - (maximumPitch - minimumPitch) * step / pitchSteps;
-    const spacing = Number(rawPitch.toFixed(3));
-    if (spacing < minimumPitch - 1e-7) continue;
+  const minPitch = (name: 'x' | 'y') => {
+    const radii: number[] = [];
+    if ((name === 'x' ? config.inserts.layout.nx : config.inserts.layout.ny) > 1) radii.push(insertRadius);
+    const dogCount = config.dogs.pattern === 'grid'
+      ? name === 'x' ? config.dogs.layout.nx : config.dogs.layout.ny
+      : name === 'x' ? config.dogs.nx : config.dogs.ny;
+    if (dogCount > 1) radii.push(dogRadius);
+    return radii.length ? Math.max(...radii) * 2 + CLEARANCE_MM : 0.1;
+  };
 
-    const offsetChoices = [
-      evenlySpacedOffsets(insertSize('x'), config.inserts.layout.nx, insertRadius, spacing, insertPreferred('x')),
-      evenlySpacedOffsets(insertSize('y'), config.inserts.layout.ny, insertRadius, spacing, insertPreferred('y')),
-    ];
-    if (offsetChoices.some(values => !values.length)) continue;
-    if (config.dogs.pattern === 'grid') {
-      offsetChoices.push(
-        evenlySpacedOffsets(dogGridSize('x'), config.dogs.layout.nx, dogRadius, spacing, dogGridPreferred('x')),
-        evenlySpacedOffsets(dogGridSize('y'), config.dogs.layout.ny, dogRadius, spacing, dogGridPreferred('y')),
-      );
-      if (offsetChoices.some(values => !values.length)) continue;
-    } else if (config.dogs.linked) {
-      const min = dogRadius + EDGE_CLEARANCE_MM;
-      const max = Math.min(
-        initial.board.width - dogRadius - EDGE_CLEARANCE_MM - (config.dogs.nx - 1) * spacing,
-        initial.board.height - dogRadius - EDGE_CLEARANCE_MM - (config.dogs.ny - 1) * spacing,
-      );
-      offsetChoices.push(valuesInRange(min, max, dogCornerOffset));
-      if (!offsetChoices[2]!.length) continue;
-    } else {
-      offsetChoices.push(
-        evenlySpacedOffsets(initial.board.width, config.dogs.nx, dogRadius, spacing, config.dogs.offsetX),
-        evenlySpacedOffsets(initial.board.height, config.dogs.ny, dogRadius, spacing, config.dogs.offsetY),
-      );
-      if (offsetChoices.some(values => !values.length)) continue;
-    }
+  const maxPitchX = Math.min(
+    maximumCenteredPitch(insertRegions, config.inserts.layout.nx, 'x', insertReserve),
+    config.dogs.pattern === 'grid'
+      ? maximumCenteredPitch(dogRegions, config.dogs.layout.nx, 'x', dogReserve)
+      : Number.POSITIVE_INFINITY,
+  );
+  const maxPitchY = Math.min(
+    maximumCenteredPitch(insertRegions, config.inserts.layout.ny, 'y', insertReserve),
+    config.dogs.pattern === 'grid'
+      ? maximumCenteredPitch(dogRegions, config.dogs.layout.ny, 'y', dogReserve)
+      : Number.POSITIVE_INFINITY,
+  );
 
-    let result: AutoSpacingResult | null = null;
-    const found = crossProduct(offsetChoices, offsets => {
-      const insertLayout = { ...config.inserts.layout, advanced: true, offsetX: offsets[0]!, offsetY: offsets[1]!, spacingX: spacing, spacingY: spacing };
-      const insertHoles = layoutPositions(config, insertLayout, insertRegions, insertRadius, spacing, offsets[0]!, offsets[1]!, 'insert');
-      let dogHoles: HolePoint[];
-      let dogLayout = config.dogs.layout;
-      let dogOffsetX = config.dogs.offsetX;
-      let dogOffsetY = config.dogs.offsetY;
-      if (config.dogs.pattern === 'grid') {
-        dogLayout = { ...config.dogs.layout, advanced: true, offsetX: offsets[2]!, offsetY: offsets[3]!, spacingX: spacing, spacingY: spacing };
-        dogHoles = layoutPositions(config, dogLayout, dogRegions, dogRadius, spacing, offsets[2]!, offsets[3]!, 'dog');
-      } else {
-        dogOffsetX = offsets[2]!;
-        dogOffsetY = config.dogs.linked ? dogOffsetX : offsets[3]!;
-        dogHoles = dogLPositions(config, spacing, dogOffsetX, dogOffsetY);
-      }
-      if (hasAnyOverlap([...insertHoles, ...dogHoles])) return false;
-
-      const candidate = structuredClone(config);
-      candidate.inserts.layout = insertLayout;
-      candidate.dogs.layout = dogLayout;
-      if (candidate.dogs.pattern === 'grid') {
-        candidate.dogs.layout.spacingX = spacing;
-        candidate.dogs.layout.spacingY = spacing;
-      } else {
-        candidate.dogs.offsetX = dogOffsetX;
-        if (!candidate.dogs.linked) candidate.dogs.offsetY = dogOffsetY;
-        candidate.dogs.spacingX = spacing;
-        candidate.dogs.spacingY = spacing;
-        candidate.dogs.custom = false;
-        candidate.dogs.spacesX = [];
-        candidate.dogs.spacesY = [];
-      }
-      const preview = generateGeometry(candidate);
-      if (!preview.structurallyValid || preview.issues.some(issue => issue.kind === 'overlap')) return false;
-      const priorNonOverlapIssues = initial.issues.filter(issue => issue.kind !== 'overlap').length;
-      if (preview.issues.filter(issue => issue.kind !== 'overlap').length > priorNonOverlapIssues) return false;
-      candidate.exclusions = withRemappedExclusions(initial, preview, config.exclusions);
-      const finalGeometry = generateGeometry(candidate);
-      if (!finalGeometry.structurallyValid || finalGeometry.issues.some(issue => issue.kind === 'overlap')) return false;
-      if (finalGeometry.issues.filter(issue => issue.kind !== 'overlap').length > priorNonOverlapIssues) return false;
-      result = { ok: true, config: candidate, spacing };
-      return true;
-    });
-    if (found) return result!;
+  let dogOffsetX = config.dogs.offsetX;
+  let dogOffsetY = config.dogs.linked ? dogOffsetX : config.dogs.offsetY;
+  if (config.dogs.pattern === 'l') {
+    dogOffsetX = Math.max(dogOffsetX, dogReserve);
+    dogOffsetY = config.dogs.linked ? dogOffsetX : Math.max(dogOffsetY, dogReserve);
+  }
+  const lMaxPitchX = config.dogs.pattern === 'l'
+    ? maximumLSpacing(initial.board.width, config.dogs.nx, dogOffsetX, dogReserve)
+    : Number.POSITIVE_INFINITY;
+  const lMaxPitchY = config.dogs.pattern === 'l'
+    ? maximumLSpacing(initial.board.height, config.dogs.ny, dogOffsetY, dogReserve)
+    : Number.POSITIVE_INFINITY;
+  const allowedMaxX = Math.min(MAX_PITCH_MM, maxPitchX, lMaxPitchX);
+  const allowedMaxY = Math.min(MAX_PITCH_MM, maxPitchY, lMaxPitchY);
+  const pitchesX = candidatePitches(minPitch('x'), allowedMaxX, preferredX);
+  const pitchesY = candidatePitches(minPitch('y'), allowedMaxY, preferredY);
+  if (!pitchesX.length || !pitchesY.length) {
+    return { ok: false, message: `The selected counts, hole sizes and ${Number(toDisplay(edgeWeb, config.unit).toFixed(2))} ${config.unit} edge web cannot fit in the available board or strip area. No settings were changed.` };
   }
 
-  return { ok: false, message: 'Could not find an even, overlap-free spacing that also preserves the current board and track clearances. No settings were changed; adjust offsets or the track layout manually.' };
+  const combinations = pitchesX.flatMap(spacingX => pitchesY.map(spacingY => ({
+    spacingX,
+    spacingY,
+    cost: Math.abs(spacingX - preferredX) / Math.max(preferredX, 1) + Math.abs(spacingY - preferredY) / Math.max(preferredY, 1),
+  }))).sort((a, b) => a.cost - b.cost || b.spacingX - a.spacingX || b.spacingY - a.spacingY);
+
+  const priorNonOverlapIssues = initial.issues.filter(issue => issue.kind !== 'overlap').length;
+  for (const { spacingX, spacingY } of combinations) {
+    const insertOffsetX = centeredOffset(minSize(insertRegions, 'x'), config.inserts.layout.nx, spacingX);
+    const insertOffsetY = centeredOffset(minSize(insertRegions, 'y'), config.inserts.layout.ny, spacingY);
+    const insertLayout = {
+      ...config.inserts.layout,
+      advanced: true,
+      offsetX: insertOffsetX,
+      offsetY: insertOffsetY,
+      spacingX,
+      spacingY,
+    };
+    const insertHoles = layoutPositions(config, insertLayout, insertRegions, insertRadius, spacingX, spacingY, insertOffsetX, insertOffsetY, 'insert');
+    let dogHoles: HolePoint[];
+    let dogLayout = config.dogs.layout;
+    if (config.dogs.pattern === 'grid') {
+      const dogOffsetGridX = centeredOffset(minSize(dogRegions, 'x'), config.dogs.layout.nx, spacingX);
+      const dogOffsetGridY = centeredOffset(minSize(dogRegions, 'y'), config.dogs.layout.ny, spacingY);
+      dogLayout = {
+        ...config.dogs.layout,
+        advanced: true,
+        offsetX: dogOffsetGridX,
+        offsetY: dogOffsetGridY,
+        spacingX,
+        spacingY,
+      };
+      dogHoles = layoutPositions(config, dogLayout, dogRegions, dogRadius, spacingX, spacingY, dogOffsetGridX, dogOffsetGridY, 'dog');
+    } else {
+      dogHoles = dogLPositions(config, spacingX, spacingY, dogOffsetX, dogOffsetY);
+    }
+    if (hasAnyOverlap([...insertHoles, ...dogHoles])) continue;
+
+    const candidate = structuredClone(config);
+    candidate.inserts.layout = insertLayout;
+    candidate.dogs.layout = dogLayout;
+    if (candidate.dogs.pattern === 'grid') {
+      candidate.dogs.layout.spacingX = spacingX;
+      candidate.dogs.layout.spacingY = spacingY;
+    } else {
+      candidate.dogs.offsetX = dogOffsetX;
+      if (!candidate.dogs.linked) candidate.dogs.offsetY = dogOffsetY;
+      candidate.dogs.spacingX = spacingX;
+      candidate.dogs.spacingY = spacingY;
+      candidate.dogs.custom = false;
+      candidate.dogs.spacesX = [];
+      candidate.dogs.spacesY = [];
+    }
+    const preview = generateGeometry(candidate);
+    if (!preview.structurallyValid || preview.issues.some(issue => issue.kind === 'overlap')) continue;
+    if (preview.issues.filter(issue => issue.kind !== 'overlap').length > priorNonOverlapIssues) continue;
+    candidate.exclusions = withRemappedExclusions(initial, preview, config.exclusions);
+    const finalGeometry = generateGeometry(candidate);
+    if (!finalGeometry.structurallyValid || finalGeometry.issues.some(issue => issue.kind === 'overlap')) continue;
+    if (finalGeometry.issues.filter(issue => issue.kind !== 'overlap').length > priorNonOverlapIssues) continue;
+    return { ok: true, config: candidate, spacingX, spacingY };
+  }
+
+  return {
+    ok: false,
+    message: `Could not find a centred layout with no overlaps and at least ${Number(toDisplay(edgeWeb, config.unit).toFixed(2))} ${config.unit} of material beyond each hole/recess. No settings were changed; reduce hole counts or sizes, or choose a smaller edge web.`,
+  };
 }

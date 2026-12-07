@@ -5,6 +5,7 @@ import type { Geometry } from '@/lib/spoilboard/geometry';
 import { OPERATIONS, CAM_NOTICE, createSpoilboardSvg, type Operation } from '@/lib/spoilboard/svg';
 import { Section, Note } from './fields';
 import { IssueList } from './issues';
+import type { AutoSpacingControls } from './issues';
 
 const LABEL: Record<Operation, string> = {
   surfacing: 'Surfacing boundary', 'track-slots': 'Track slots', 'insert-bores': 'Insert bores',
@@ -18,7 +19,7 @@ export function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ReviewStage({ c, g, update, onEdit, onExclude, onAutoSpacing }: { c: Config; g: Geometry; update: (fn: (d: Config) => void) => void; onEdit: (s: number) => void; onExclude: (ids: string[]) => void; onAutoSpacing?: () => void }) {
+export function ReviewStage({ c, g, update, onEdit, onExclude, autoSpacing }: { c: Config; g: Geometry; update: (fn: (d: Config) => void) => void; onEdit: (s: number) => void; onExclude: (ids: string[]) => void; autoSpacing?: AutoSpacingControls }) {
   const [err, setErr] = useState<string | null>(null);
   const u = c.unit;
   const d = (mm: number) => `${Number(toDisplay(mm, u).toFixed(3))} ${u}`;
@@ -65,7 +66,7 @@ export function ReviewStage({ c, g, update, onEdit, onExclude, onAutoSpacing }: 
         </dl>
       </Section>
       <Section title="Warnings">
-        {blocked ? <IssueList issues={g.issues} onEdit={onEdit} onExclude={onExclude} onAutoSpacing={onAutoSpacing} testId="review-issues" />
+        {blocked ? <IssueList issues={g.issues} onEdit={onEdit} onExclude={onExclude} autoSpacing={autoSpacing} testId="review-issues" />
           : <Note><span data-testid="text-no-issues" className="text-[#5fe0db]">{hasOperations ? 'No geometry issues. Enabled operations are ready to export.' : 'No cutting operations yet. Enable surfacing, slots, holes or engraving to export.'}</span></Note>}
       </Section>
       <Section title={exclusionsPaused ? `Excluded holes (${c.exclusions.length} saved; awaiting layout)` : `Excluded holes (${g.activeExclusions.length})`} aside={restoreAll.length > 0 && (

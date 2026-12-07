@@ -102,9 +102,15 @@ export default function SpoilboardGenerator() {
     setConfig(result.config);
     setBanner({
       tone: 'info',
-      text: `Automatic Spacing applied: insert and dog holes now use an even ${Number(toDisplay(result.spacing, config.unit).toFixed(3))} ${config.unit} centre spacing. Counts and diameters were kept; check the adjusted offsets and remaining warnings before export.`,
+      text: `Automatic Spacing applied: centred layouts use ${Number(toDisplay(result.spacingX, config.unit).toFixed(3))} ${config.unit} X spacing and ${Number(toDisplay(result.spacingY, config.unit).toFixed(3))} ${config.unit} Y spacing, with ${Number(toDisplay(config.safety.minimumEdgeWeb, config.unit).toFixed(3))} ${config.unit} of material beyond the widest hole/recess at the edges. Counts and diameters were kept.`,
     });
   }, [config]);
+  const autoSpacingControls = autoSpacingAvailable ? {
+    minimumEdgeWeb: config.safety.minimumEdgeWeb,
+    unit: config.unit,
+    onEdgeWebChange: (value: number) => update(c => { c.safety.minimumEdgeWeb = value; }),
+    onApply: applyAutomaticSpacing,
+  } : undefined;
   const restoreAutomaticSpacing = () => {
     if (!automaticSpacingRestore) return;
     setConfig(automaticSpacingRestore);
@@ -207,8 +213,8 @@ export default function SpoilboardGenerator() {
             {stage === 2 && <InsertsStage {...props} />}
             {stage === 3 && <DogsStage {...props} />}
             {stage === 4 && <GridStage {...props} />}
-            {stage === 5 && <ReviewStage c={config} g={geometry} update={update} onEdit={go} onExclude={exclude} onAutoSpacing={autoSpacingAvailable ? applyAutomaticSpacing : undefined} />}
-            {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} onAutoSpacing={autoSpacingAvailable ? applyAutomaticSpacing : undefined} showStageLink={false} testId="stage-issues" /></div>}
+            {stage === 5 && <ReviewStage c={config} g={geometry} update={update} onEdit={go} onExclude={exclude} autoSpacing={autoSpacingControls} />}
+            {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} autoSpacing={autoSpacingControls} showStageLink={false} testId="stage-issues" /></div>}
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 bg-[#0e1115] px-4 py-2.5">
             <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-3 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>

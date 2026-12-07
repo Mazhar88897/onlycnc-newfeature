@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, CornerDownRight, EyeOff, Sparkles } from 'lucide-react';
-import { STAGES } from '@/lib/spoilboard/project';
+import { STAGES, type Config } from '@/lib/spoilboard/project';
 import type { Issue } from '@/lib/spoilboard/geometry';
+import { NumField } from './fields';
 
 const KIND: Record<Issue['kind'], string> = { parameter: 'Parameter', outside: 'Outside stock', track: 'Track conflict', overlap: 'Overlap' };
 const PAGE = 6;
+export type AutoSpacingControls = {
+  minimumEdgeWeb: number;
+  unit: Config['unit'];
+  onEdgeWebChange: (value: number) => void;
+  onApply: () => void;
+};
 
-export function IssueList({ issues, onEdit, onExclude, onAutoSpacing, showStageLink = true, testId = 'issues' }: {
-  issues: Issue[]; onEdit: (stage: number) => void; onExclude: (ids: string[]) => void; onAutoSpacing?: () => void; showStageLink?: boolean; testId?: string;
+export function IssueList({ issues, onEdit, onExclude, autoSpacing, showStageLink = true, testId = 'issues' }: {
+  issues: Issue[]; onEdit: (stage: number) => void; onExclude: (ids: string[]) => void; autoSpacing?: AutoSpacingControls; showStageLink?: boolean; testId?: string;
 }) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(issues.length / PAGE));
@@ -30,10 +37,13 @@ export function IssueList({ issues, onEdit, onExclude, onAutoSpacing, showStageL
           </span>
         )}
       </div>
-      {onAutoSpacing && (
+      {autoSpacing && (
         <div className="border-b border-[#e5534b]/20 px-2.5 py-2">
-          <p className="mb-1.5 text-[10.5px] leading-snug text-[#a9b4bf]">Set insert and dog holes to one even centre spacing while keeping their counts and diameters.</p>
-          <button type="button" data-testid="button-automatic-spacing" onClick={onAutoSpacing}
+          <p className="mb-2 text-[10.5px] leading-snug text-[#a9b4bf]">Centre each grid in its usable area, keep the dog-hole L at its chosen position, and balance X/Y spacing independently while preserving the selected edge web.</p>
+          <NumField label="Minimum material beyond hole edge" unit={autoSpacing.unit} min={0} max={1000}
+            value={autoSpacing.minimumEdgeWeb} onChange={autoSpacing.onEdgeWebChange} testId="input-minimum-edge-web"
+            hint="Measured from the widest hole or recess to the board/strip edge." />
+          <button type="button" data-testid="button-automatic-spacing" onClick={autoSpacing.onApply}
             className="inline-flex min-h-7 items-center gap-1.5 rounded-[2px] border border-[#00b9b3]/50 bg-[#00b9b3]/[0.08] px-2 py-1 text-[10.5px] font-semibold text-[#5fe0db] hover:border-[#00b9b3] hover:bg-[#00b9b3]/[0.14]">
             <Sparkles className="h-3 w-3" aria-hidden="true" />Automatic Spacing
           </button>
