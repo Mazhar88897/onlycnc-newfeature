@@ -51,7 +51,22 @@ function PatternGraphic({ kind }: { kind: string }) {
   if (kind === "halftone") {
     return <div className="toolbox-art art-dots" aria-hidden="true"><svg viewBox="0 0 180 118" fill="none"><defs><pattern id="halftoneDots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.4" fill="currentColor" /></pattern><radialGradient id="dotFade"><stop offset="0" stopColor="white" /><stop offset="1" stopColor="#777" /></radialGradient><mask id="dotMask"><ellipse cx="92" cy="59" rx="84" ry="55" fill="url(#dotFade)" /></mask></defs><rect width="180" height="118" fill="url(#halftoneDots)" mask="url(#dotMask)" /><path d="M26 90 70 43l24 26 19-19 40 40" stroke="currentColor" strokeWidth="1.2" opacity=".55" /></svg></div>;
   }
-  return <div className="toolbox-art art-vector" aria-hidden="true"><svg viewBox="0 0 180 118" fill="none"><path d="M0 59h180M90 0v118M12 12l156 94M168 12 12 106" stroke="currentColor" strokeWidth=".7" opacity=".18" /><path d="M90 18 112 40 90 62 68 40 90 18Z M90 56l22 22-22 22-22-22 22-22Z M52 39l16 16-16 16-16-16 16-16ZM128 39l16 16-16 16-16-16 16-16Z" stroke="currentColor" strokeWidth="1.4" /><circle cx="90" cy="59" r="4" fill="currentColor" /></svg></div>;
+  return (
+    <div className="toolbox-art art-vector" aria-hidden="true">
+      <svg viewBox="0 0 180 118" fill="none">
+        <text x="90" y="10" textAnchor="middle" fill="currentColor" fontFamily="monospace" fontSize="5.5" letterSpacing=".4">Ø 30.00 mm</text>
+        <circle cx="90" cy="61" r="47" stroke="currentColor" strokeWidth=".8" strokeDasharray="3 2.5" opacity=".8" />
+        <g stroke="currentColor" strokeWidth=".72" opacity=".72">
+          {Array.from({ length: 18 }, (_, i) => (
+            <ellipse key={i} cx="90" cy="61" rx="44" ry="7.5" transform={`rotate(${i * 10} 90 61)`} />
+          ))}
+        </g>
+        <circle cx="90" cy="61" r="9" fill="#151c22" stroke="currentColor" strokeWidth="1.1" />
+        <path d="M86.5 61h7M90 57.5v7" stroke="currentColor" strokeWidth=".8" />
+        <rect x="134.5" y="58.5" width="5" height="5" fill="#151c22" stroke="currentColor" strokeWidth="1" />
+      </svg>
+    </div>
+  );
 }
 
 export default function ToolboxHome() {
