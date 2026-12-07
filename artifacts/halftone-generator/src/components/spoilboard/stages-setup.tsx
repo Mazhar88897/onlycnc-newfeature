@@ -44,7 +44,10 @@ export function BoardStage({ c, update }: StageProps) {
           </>
         )}
       </Section>
-      <div className="mt-3"><Note tone="warn">{CAM_NOTICE}</Note></div>
+      <details className="mt-3 rounded-[3px] border border-[#262c35] px-2.5 py-2 text-[10.5px] text-[#8a96a3]">
+        <summary className="cursor-pointer select-none text-[#a9b4bf]">More information about exports</summary>
+        <p className="mt-2 leading-relaxed">{CAM_NOTICE}</p>
+      </details>
     </div>
   );
 }

@@ -12,19 +12,10 @@ class CanvasBoundary extends Component<{ onError: () => void; children: ReactNod
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-function webglAvailable() {
-  try {
-    const context = document.createElement('canvas').getContext('webgl2');
-    const available = !!context;
-    context?.getExtension('WEBGL_lose_context')?.loseContext();
-    return available;
-  } catch { return false; }
-}
-
 export function SpoilboardPreview({ g, stale, machined, vertical }: { g: Geometry; stale: boolean; machined: boolean; vertical: boolean }) {
-  const [mode, setMode] = useState<'3d' | '2d'>(() => (webglAvailable() ? '3d' : '2d'));
+  const [mode, setMode] = useState<'3d' | '2d'>('2d');
   const [failure, setFailure] = useState<string | null>(null);
-  const [view, setView] = useState<'persp' | 'top'>('persp');
+  const [view, setView] = useState<'persp' | 'top'>('top');
   const [nonce, setNonce] = useState(0);
   const [boundaryKey, setBoundaryKey] = useState(0);
   const conflicts = useMemo(() => new Set(g.issues.flatMap(i => i.holeIds ?? [])), [g]);
@@ -65,7 +56,12 @@ export function SpoilboardPreview({ g, stale, machined, vertical }: { g: Geometr
             <span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-dashed border-[#8a96a3]" />excluded ({g.activeExclusions.length})</span>
             {g.surfacing && <span><i className="mr-1 inline-block h-0 w-3 border-t border-dashed border-[#00b9b3] align-middle" />surfacing</span>}
           </div>
-          <p className="max-w-xs rounded-[2px] bg-[#0b0e12]/85 px-2 py-1 text-[9.5px] leading-snug text-[#5f6c78]">Illustrative: 18 mm board, 3 mm head recess, 12.7 mm track depth. Not machining instructions.</p>
+          <details className="pointer-events-auto relative max-w-xs">
+            <summary className="cursor-pointer list-none rounded-[2px] bg-[#0b0e12]/85 px-2 py-1 text-[9.5px] text-[#8a96a3] hover:text-[#c4ced7]">Preview information</summary>
+            <p className="absolute bottom-full right-0 mb-1 w-64 rounded-[2px] border border-[#262c35] bg-[#101317]/95 px-2 py-1.5 text-[10px] leading-snug text-[#a9b4bf]">
+              The 2D view shows the layout geometry. 3D material thickness and recess depths are illustrative; verify dimensions and toolpaths in your CAM software before machining.
+            </p>
+          </details>
         </div>
       </div>
     </div>

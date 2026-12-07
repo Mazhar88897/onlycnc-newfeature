@@ -165,7 +165,7 @@ export default function SpoilboardGenerator() {
         <ToolSwitcher current="spoilboard" />
         <div className="ml-auto flex items-center gap-1.5">
           <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#262c35] px-2.5 py-1.5 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden sm:inline">Open</span></button>
-          <button type="button" aria-label="Save project" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Save project'} data-testid="button-save-project" onClick={save} className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#00b9b3]/50 px-2.5 py-1.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden sm:inline">Save project</span></button>
+          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#00b9b3]/50 px-2.5 py-1.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden sm:inline">Save project file</span></button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" data-testid="input-open-project" aria-label="Open spoilboard project file" onChange={e => void open(e.target.files?.[0])} />
         </div>
       </header>
@@ -199,9 +199,13 @@ export default function SpoilboardGenerator() {
           </ol>
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 data-testid="text-stage-title" className="text-[13px] font-semibold">{STAGES[stage]}</h2>
+              <div className="flex items-center gap-2">
+                <h2 data-testid="text-stage-title" className="text-[13px] font-semibold">{STAGES[stage]}</h2>
+                {stage >= 1 && stage <= 4 && <span className="rounded-sm border border-[#262c35] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[#8a96a3]">Optional</span>}
+              </div>
               <span className="font-mono text-[10px] text-[#5f6c78]">{stage + 1} / 6</span>
             </div>
+            {stage >= 1 && stage <= 4 && <p className="mb-3 text-[10.5px] text-[#5f6c78]">Skip this step if you do not need it. Skipping keeps the current settings unchanged.</p>}
             <div className="mb-3 space-y-2">
               {banner && <div data-testid="status-banner" role="status"><Note tone={banner.tone}><span className="flex flex-wrap items-start justify-between gap-2"><span>{banner.text}</span><span className="flex shrink-0 gap-2">{automaticSpacingRestore && <button type="button" data-testid="button-restore-automatic-spacing" onClick={restoreAutomaticSpacing} className="underline">Restore previous spacing</button>}<button type="button" data-testid="button-dismiss-banner" onClick={() => setBanner(null)} className="underline">Dismiss</button></span></span></Note></div>}
               {storageError && <div data-testid="status-storage"><Note tone="warn">{storageError}</Note></div>}
@@ -218,6 +222,7 @@ export default function SpoilboardGenerator() {
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 bg-[#0e1115] px-4 py-2.5">
             <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-3 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
+            {stage >= 1 && stage <= 4 && <button type="button" data-testid="button-skip-stage" title="Move to the next step without changing these settings." onClick={() => go(stage + 1)} className="rounded-[3px] px-2 py-1.5 text-[11px] text-[#8a96a3] hover:text-[#c4ced7]">Skip step</button>}
             <span data-testid="status-issue-total" className={`flex-1 text-center font-mono text-[10.5px] ${geometry.issues.length ? 'text-[#e5534b]' : 'text-[#5fe0db]'}`}>
               {geometry.issues.length ? `${geometry.issues.length} issue${geometry.issues.length === 1 ? '' : 's'}` : unappliedInputs.size ? 'Unapplied input' : <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" />valid</span>}
             </span>

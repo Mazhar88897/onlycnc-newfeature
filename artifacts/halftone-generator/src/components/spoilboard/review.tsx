@@ -91,7 +91,7 @@ export function ReviewStage({ c, g, update, onEdit, onExclude, autoSpacing }: { 
           </Note>
         )}
       </Section>
-      <Section title="Export SVG">
+      <Section title="Export SVG geometry">
         <button type="button" data-testid="button-export-all" disabled={blocked || !hasOperations} onClick={() => exportSvg()}
           className="flex w-full items-center justify-center gap-2 rounded-[3px] bg-[#00b9b3] px-3 py-2 text-[12.5px] font-semibold text-[#06201f] hover:bg-[#19cbc5] disabled:cursor-not-allowed disabled:bg-[#1c2129] disabled:text-[#5f6c78]">
           <Download className="h-4 w-4" /> All operations, one file
