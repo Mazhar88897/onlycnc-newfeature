@@ -2,6 +2,31 @@ import { ArrowDownRight, ArrowUpRight, CircleDot, Grid2X2, MoveUpRight, ScanLine
 import onlyCncsLogo from "../assets/grid-generator-logo.webp";
 import "./toolbox-home.css";
 
+const dogPortraitShape = "M54 33C45 19 31 18 28 30C24 43 31 59 45 67C41 79 44 94 56 103C65 110 77 113 90 113C103 113 115 110 124 103C136 94 139 79 135 67C149 59 156 43 152 30C149 18 135 19 126 33C116 27 105 24 90 25C75 24 64 27 54 33Z";
+const dogTone = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) =>
+  Math.exp(-0.5 * (((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
+const dogPortraitDots = Array.from({ length: 30 * 25 }, (_, index) => {
+  const x = 30 + (index % 30) * 4;
+  const y = 14 + Math.floor(index / 30) * 4;
+  const tone = Math.min(1,
+    0.08
+    + 0.95 * dogTone(x, y, 39, 42, 9, 13)
+    + 0.95 * dogTone(x, y, 141, 42, 9, 13)
+    + 1 * dogTone(x, y, 68, 57, 5, 4)
+    + 1 * dogTone(x, y, 112, 57, 5, 4)
+    + 0.98 * dogTone(x, y, 90, 72, 4, 3)
+    + 0.48 * dogTone(x, y, 77, 79, 8, 6)
+    + 0.48 * dogTone(x, y, 103, 79, 8, 6)
+    + 0.76 * dogTone(x, y, 90, 87, 4, 4)
+  );
+  return {
+    x,
+    y,
+    radius: 0.55 + tone * 1.35,
+    opacity: 0.4 + tone * 0.6,
+  };
+});
+
 const workflows = [
   {
     number: "01",
@@ -53,30 +78,13 @@ function PatternGraphic({ kind }: { kind: string }) {
       <div className="toolbox-art art-dots" aria-hidden="true">
         <svg viewBox="0 0 180 118" fill="none">
           <defs>
-            <pattern id="halftoneDogDots" width="8" height="8" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.5" fill="currentColor" />
-              <circle cx="6" cy="2" r=".8" fill="currentColor" />
-              <circle cx="2" cy="6" r="1" fill="currentColor" />
-              <circle cx="6" cy="6" r="1.7" fill="currentColor" />
-            </pattern>
-            <mask id="halftoneDogMask">
-              <rect width="180" height="118" fill="black" />
-              <path d="M58 39C51 26 42 24 40 33C37 45 42 62 55 70C51 83 62 97 74 103C84 108 96 108 106 103C118 97 129 83 125 70C138 62 143 45 140 33C138 24 129 26 122 39C113 32 102 29 90 30C78 29 67 32 58 39Z" fill="white" />
-            </mask>
+            <clipPath id="halftoneDogClip"><path d={dogPortraitShape} /></clipPath>
           </defs>
           <g transform="translate(90 61) scale(1.14) translate(-90 -61)">
-            <rect width="180" height="118" fill="url(#halftoneDogDots)" mask="url(#halftoneDogMask)" />
-            <path d="M58 39C51 26 42 24 40 33C37 45 42 62 55 70C51 83 62 97 74 103C84 108 96 108 106 103C118 97 129 83 125 70C138 62 143 45 140 33C138 24 129 26 122 39C113 32 102 29 90 30C78 29 67 32 58 39Z" stroke="currentColor" strokeWidth=".8" opacity=".75" />
-            <path d="M49 37Q50 53 59 61M131 37Q130 53 121 61" stroke="currentColor" strokeWidth="1" opacity=".55" />
-            <ellipse cx="75" cy="61" rx="4.5" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
-            <ellipse cx="105" cy="61" rx="4.5" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
-            <circle cx="76" cy="61" r="1.6" fill="currentColor" />
-            <circle cx="106" cy="61" r="1.6" fill="currentColor" />
-            <ellipse cx="82" cy="79" rx="8" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".8" opacity=".9" />
-            <ellipse cx="98" cy="79" rx="8" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".8" opacity=".9" />
-            <path d="M84 70Q90 66 96 70Q95 77 90 77Q85 77 84 70Z" fill="currentColor" />
-            <path d="M90 77V81M90 81Q84 87 79 83M90 81Q96 87 101 83" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" />
-            <path d="M87 87Q90 89 93 87V92Q90 95 87 92Z" fill="currentColor" opacity=".65" />
+            <g clipPath="url(#halftoneDogClip)">
+              {dogPortraitDots.map((dot, i) => <circle key={i} cx={dot.x} cy={dot.y} r={dot.radius} fill="currentColor" opacity={dot.opacity} />)}
+            </g>
+            <path d={dogPortraitShape} stroke="currentColor" strokeWidth=".6" opacity=".28" />
           </g>
         </svg>
       </div>
