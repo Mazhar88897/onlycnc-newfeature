@@ -2,28 +2,24 @@ import { ArrowDownRight, ArrowUpRight, CircleDot, Grid2X2, MoveUpRight, ScanLine
 import onlyCncsLogo from "../assets/grid-generator-logo.webp";
 import "./toolbox-home.css";
 
-const dogPortraitShape = "M54 33C45 19 31 18 28 30C24 43 31 59 45 67C41 79 44 94 56 103C65 110 77 113 90 113C103 113 115 110 124 103C136 94 139 79 135 67C149 59 156 43 152 30C149 18 135 19 126 33C116 27 105 24 90 25C75 24 64 27 54 33Z";
-const dogTone = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) =>
+const mountainShape = "M14 108 47 63 61 81 94 18 128 81 143 56 174 108Z";
+const toneSpot = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) =>
   Math.exp(-0.5 * (((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
-const dogPortraitDots = Array.from({ length: 30 * 25 }, (_, index) => {
-  const x = 30 + (index % 30) * 4;
-  const y = 14 + Math.floor(index / 30) * 4;
+const mountainDots = Array.from({ length: 36 * 25 }, (_, index) => {
+  const x = 12 + (index % 36) * 4.5;
+  const y = 10 + Math.floor(index / 36) * 4;
+  const slopeShade = Math.max(0, Math.min(0.34, (y - 36) / 210));
   const tone = Math.min(1,
-    0.08
-    + 0.95 * dogTone(x, y, 39, 42, 9, 13)
-    + 0.95 * dogTone(x, y, 141, 42, 9, 13)
-    + 1 * dogTone(x, y, 68, 57, 5, 4)
-    + 1 * dogTone(x, y, 112, 57, 5, 4)
-    + 0.98 * dogTone(x, y, 90, 72, 4, 3)
-    + 0.48 * dogTone(x, y, 77, 79, 8, 6)
-    + 0.48 * dogTone(x, y, 103, 79, 8, 6)
-    + 0.76 * dogTone(x, y, 90, 87, 4, 4)
+    0.08 + slopeShade
+    + 0.8 * toneSpot(x, y, 76, 60, 18, 22)
+    + 0.75 * toneSpot(x, y, 135, 80, 13, 17)
+    + 0.58 * toneSpot(x, y, 48, 82, 11, 16)
   );
   return {
     x,
     y,
-    radius: 0.55 + tone * 1.35,
-    opacity: 0.4 + tone * 0.6,
+    radius: 0.38 + tone * 1.3,
+    opacity: 0.28 + tone * 0.68,
   };
 });
 
@@ -78,14 +74,14 @@ function PatternGraphic({ kind }: { kind: string }) {
       <div className="toolbox-art art-dots" aria-hidden="true">
         <svg viewBox="0 0 180 118" fill="none">
           <defs>
-            <clipPath id="halftoneDogClip"><path d={dogPortraitShape} /></clipPath>
+            <clipPath id="halftoneMountainClip"><path d={mountainShape} /></clipPath>
           </defs>
-          <g transform="translate(90 61) scale(1.14) translate(-90 -61)">
-            <g clipPath="url(#halftoneDogClip)">
-              {dogPortraitDots.map((dot, i) => <circle key={i} cx={dot.x} cy={dot.y} r={dot.radius} fill="currentColor" opacity={dot.opacity} />)}
-            </g>
-            <path d={dogPortraitShape} stroke="currentColor" strokeWidth=".6" opacity=".28" />
+          <g clipPath="url(#halftoneMountainClip)">
+            {mountainDots.map((dot, i) => <circle key={i} cx={dot.x} cy={dot.y} r={dot.radius} fill="currentColor" opacity={dot.opacity} />)}
           </g>
+          <path d={mountainShape} stroke="currentColor" strokeWidth=".75" opacity=".58" />
+          <path d="M94 18 122 71 111 63 103 66 97 51 87 44Z" fill="#10151a" stroke="currentColor" strokeWidth=".5" opacity=".9" />
+          <path d="m47 63 12 18-8-7-5-2-4-5Zm96-7 19 31-10-10-7-3-8-12Z" fill="#10151a" stroke="currentColor" strokeWidth=".45" opacity=".82" />
         </svg>
       </div>
     );
