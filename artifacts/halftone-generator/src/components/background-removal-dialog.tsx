@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import {
   AlertTriangle,
   Check,
+  Clock3,
   Eraser,
   LoaderCircle,
   RotateCcw,
@@ -469,6 +470,22 @@ export function BackgroundRemovalDialog({
           </div>
 
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+            {busy && (
+              <div
+                data-testid="status-background-estimate-loading"
+                role="status"
+                aria-live="polite"
+                className="mx-3 mt-3 flex items-start gap-3 border border-[#e3a73b]/45 bg-[#e3a73b]/[0.09] px-3 py-2.5 sm:mx-4"
+              >
+                <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#f0b04a]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-semibold text-[#f0c36f]">Background removal may take a few seconds</p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-[#b8c4ce]">
+                    On first use, the detector may need to download before it can finish. Your photo stays on this device, and you can stop the estimate to edit manually at any time.
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="grid gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.78fr)]">
               <section className={`${previewMode === 'result' ? 'hidden lg:block' : ''} min-w-0`}>
                 <div className="mb-2 flex items-center justify-between gap-2">
