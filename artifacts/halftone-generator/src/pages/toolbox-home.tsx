@@ -53,22 +53,30 @@ function PatternGraphic({ kind }: { kind: string }) {
       <div className="toolbox-art art-dots" aria-hidden="true">
         <svg viewBox="0 0 180 118" fill="none">
           <defs>
-            <pattern id="halftoneCatDots" width="5" height="5" patternUnits="userSpaceOnUse">
-              <circle cx="1.5" cy="1.5" r="1.15" fill="currentColor" />
+            <pattern id="halftoneDogDots" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.5" fill="currentColor" />
+              <circle cx="6" cy="2" r=".8" fill="currentColor" />
+              <circle cx="2" cy="6" r="1" fill="currentColor" />
+              <circle cx="6" cy="6" r="1.7" fill="currentColor" />
             </pattern>
-            <mask id="halftoneCatMask">
+            <mask id="halftoneDogMask">
               <rect width="180" height="118" fill="black" />
-              <path d="M54 47 55 24Q55 18 60 22L76 36Q90 30 104 36L120 22Q125 18 125 24L126 47Q134 60 129 76C124 94 108 107 90 107S56 94 51 76Q46 60 54 47Z" fill="white" />
+              <path d="M58 39C51 26 42 24 40 33C37 45 42 62 55 70C51 83 62 97 74 103C84 108 96 108 106 103C118 97 129 83 125 70C138 62 143 45 140 33C138 24 129 26 122 39C113 32 102 29 90 30C78 29 67 32 58 39Z" fill="white" />
             </mask>
           </defs>
           <g transform="translate(90 61) scale(1.14) translate(-90 -61)">
-            <rect width="180" height="118" fill="url(#halftoneCatDots)" mask="url(#halftoneCatMask)" />
-            <path d="M54 47 55 24Q55 18 60 22L76 36Q90 30 104 36L120 22Q125 18 125 24L126 47Q134 60 129 76C124 94 108 107 90 107S56 94 51 76Q46 60 54 47Z" stroke="currentColor" strokeWidth=".8" opacity=".75" />
-            <path d="M63 61Q71 53 80 61Q71 69 63 61ZM100 61Q109 53 117 61Q109 69 100 61Z" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
-            <circle cx="72" cy="61" r="2" fill="currentColor" />
-            <circle cx="108" cy="61" r="2" fill="currentColor" />
-            <path d="m86 72 4-3 4 3-4 3-4-3Zm4 3v4m0 0q-4 5-8 0m8 0q4 5 8 0" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M64 74 48 71m16 7-17 2m54-6 16-3m-16 7 17 2" stroke="currentColor" strokeWidth=".7" opacity=".72" />
+            <rect width="180" height="118" fill="url(#halftoneDogDots)" mask="url(#halftoneDogMask)" />
+            <path d="M58 39C51 26 42 24 40 33C37 45 42 62 55 70C51 83 62 97 74 103C84 108 96 108 106 103C118 97 129 83 125 70C138 62 143 45 140 33C138 24 129 26 122 39C113 32 102 29 90 30C78 29 67 32 58 39Z" stroke="currentColor" strokeWidth=".8" opacity=".75" />
+            <path d="M49 37Q50 53 59 61M131 37Q130 53 121 61" stroke="currentColor" strokeWidth="1" opacity=".55" />
+            <ellipse cx="75" cy="61" rx="4.5" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
+            <ellipse cx="105" cy="61" rx="4.5" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".9" />
+            <circle cx="76" cy="61" r="1.6" fill="currentColor" />
+            <circle cx="106" cy="61" r="1.6" fill="currentColor" />
+            <ellipse cx="82" cy="79" rx="8" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".8" opacity=".9" />
+            <ellipse cx="98" cy="79" rx="8" ry="5.5" fill="#10151a" stroke="currentColor" strokeWidth=".8" opacity=".9" />
+            <path d="M84 70Q90 66 96 70Q95 77 90 77Q85 77 84 70Z" fill="currentColor" />
+            <path d="M90 77V81M90 81Q84 87 79 83M90 81Q96 87 101 83" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" />
+            <path d="M87 87Q90 89 93 87V92Q90 95 87 92Z" fill="currentColor" opacity=".65" />
           </g>
         </svg>
       </div>
