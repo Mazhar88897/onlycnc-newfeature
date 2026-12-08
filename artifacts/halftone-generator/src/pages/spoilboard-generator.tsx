@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, FolderOpen, Save, Check, AlertTriangle, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderOpen, Save, Check, AlertTriangle, RotateCcw, HelpCircle } from 'lucide-react';
 import { BrandWordmark, ToolSwitcher } from '@/components/tool-switcher';
 import { STAGES, DEFAULT_CONFIG, DRAFT_KEY, configSchema, serializeProject, parseProject, toDisplay, type Config } from '@/lib/spoilboard/project';
 import { generateGeometry, type Geometry } from '@/lib/spoilboard/geometry';
@@ -10,6 +10,8 @@ import { ReviewStage, download } from '@/components/spoilboard/review';
 import { IssueList } from '@/components/spoilboard/issues';
 import { SpoilboardPreview } from '@/components/spoilboard/preview';
 import { DraftValidityContext, Note } from '@/components/spoilboard/fields';
+import { SpoilboardGuideDialog } from '@/components/spoilboard/guide-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Banner = { tone: 'info' | 'warn' | 'error'; text: string } | null;
 
@@ -42,6 +44,8 @@ export default function SpoilboardGenerator() {
   const [banner, setBanner] = useState<Banner>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'settings' | 'preview'>('settings');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [automaticSpacingRestore, setAutomaticSpacingRestore] = useState<Config | null>(null);
   const [unappliedInputs, setUnappliedInputs] = useState<Set<string>>(() => new Set());
   const reportInvalid = useCallback((id: string, invalid: boolean) => {
@@ -162,12 +166,21 @@ export default function SpoilboardGenerator() {
   };
   const isOptionalStage = stage >= 1 && stage <= 4;
   const currentIncluded = isOptionalStage ? stageIncluded[stage] : true;
+  const isModified = useMemo(
+    () => stage !== 0 || JSON.stringify(config) !== JSON.stringify(DEFAULT_CONFIG),
+    [config, stage],
+  );
   const clearDraft = () => {
     setAutomaticSpacingRestore(null);
     setConfig(DEFAULT_CONFIG);
     setStage(0);
+    setResetConfirmOpen(false);
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-    setBanner({ tone: 'info', text: 'Draft reset to default spoilboard settings.' });
+    setBanner({ tone: 'info', text: 'Started from scratch with default spoilboard settings.' });
+  };
+  const requestReset = () => {
+    if (isModified) setResetConfirmOpen(true);
+    else clearDraft();
   };
   const props = { c: config, update, g: geometry };
 
@@ -181,7 +194,7 @@ export default function SpoilboardGenerator() {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <span
             data-testid="status-draft-state"
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
+            className={`hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
               storageError || !schemaOk
                 ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
                 : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]'
@@ -203,9 +216,10 @@ export default function SpoilboardGenerator() {
               </button>
             ))}
           </div>
-          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2.5 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden sm:inline">Open</span></button>
-          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#00b9b3]/50 px-2.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden sm:inline">Save project</span></button>
-          <button type="button" aria-label="Reset draft" title="Clear local draft and reset to defaults" data-testid="button-reset-draft" onClick={clearDraft} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#8b98a5] hover:text-[#e3e9ee]"><RotateCcw className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden md:inline">Open</span></button>
+          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#00b9b3]/50 px-2.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden md:inline">Save</span></button>
+          <button type="button" aria-label="How to use" data-testid="button-help" onClick={() => setHelpOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#9aa6b2] hover:border-[#00b9b3]/50 hover:text-[#00b9b3] transition-colors"><HelpCircle className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">How to use</span></button>
+          <button type="button" aria-label="Reset spoilboard" title="Clear local draft and start from scratch" data-testid="button-reset-draft" onClick={requestReset} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2.5 text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"><RotateCcw className="h-3.5 w-3.5" /><span className="hidden sm:inline">Reset</span></button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" data-testid="input-open-project" aria-label="Open spoilboard project file" onChange={e => void open(e.target.files?.[0])} />
         </div>
       </header>
@@ -299,6 +313,38 @@ export default function SpoilboardGenerator() {
           <SpoilboardPreview {...shown} stale={!geometry.structurallyValid} />
         </main>
       </div>
+      <SpoilboardGuideDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <DialogContent
+          data-testid="dialog-spoilboard-reset"
+          className="w-[calc(100vw-1.5rem)] max-w-md rounded-[3px] border-[#262c35] bg-[#101317] p-5 text-[#e3e9ee]"
+        >
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-[15px] font-semibold text-[#e3e9ee]">Start from scratch?</DialogTitle>
+            <DialogDescription className="mt-1 text-[12.5px] leading-relaxed text-[#9aa6b2]">
+              This clears your current spoilboard layout, excluded holes, and local autosaved draft, returning to default Stage 01 settings. Use Save first if you want a backup .json file.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex-row justify-end gap-2">
+            <button
+              type="button"
+              data-testid="button-reset-cancel"
+              onClick={() => setResetConfirmOpen(false)}
+              className="inline-flex h-8 items-center rounded-[2px] border border-[#262c35] px-3 text-[12px] text-[#c4ced7] hover:border-[#3b4552]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="button-reset-confirm"
+              onClick={clearDraft}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] bg-[#00b9b3] px-3.5 text-[12px] font-semibold text-[#04201f] hover:brightness-110"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Start from scratch
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
     </DraftValidityContext.Provider>
   );
