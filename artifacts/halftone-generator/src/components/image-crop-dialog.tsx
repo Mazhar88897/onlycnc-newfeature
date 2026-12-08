@@ -67,9 +67,18 @@ export function ImageCropDialog({
   const [preset, setPreset] = useState<AspectPresetId>('free');
   const [swapped, setSwapped] = useState(false);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
+
+  const previewSize = useMemo(() => {
+    const maxDim = 2048;
+    const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
+    return {
+      width: Math.max(1, Math.round(source.width * scale)),
+      height: Math.max(1, Math.round(source.height * scale)),
+    };
+  }, [source]);
 
   const originalAspect = source.width / source.height;
   const stockAspect = stockWidthMm > 0 && stockHeightMm > 0 ? stockWidthMm / stockHeightMm : originalAspect;
@@ -101,17 +110,16 @@ export function ImageCropDialog({
     return swapped ? 1 / base : base;
   }, [preset, swapped, originalAspect, stockAspect]);
 
-  // Draw the source image onto the display canvas once per source
+  // Draw the source image as soon as the portal-mounted canvas is attached (and whenever source changes)
   useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    cv.width = source.width;
-    cv.height = source.height;
-    const ctx = cv.getContext('2d');
+    if (!canvasEl) return;
+    canvasEl.width = previewSize.width;
+    canvasEl.height = previewSize.height;
+    const ctx = canvasEl.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, source.width, source.height);
-    ctx.drawImage(source, 0, 0);
-  }, [source]);
+    ctx.clearRect(0, 0, previewSize.width, previewSize.height);
+    ctx.drawImage(source, 0, 0, previewSize.width, previewSize.height);
+  }, [canvasEl, source, previewSize]);
 
   const applyPreset = (nextPreset: AspectPresetId, nextSwapped = false) => {
     setPreset(nextPreset);
@@ -312,7 +320,9 @@ export function ImageCropDialog({
             style={{ aspectRatio: `${source.width} / ${source.height}` }}
           >
             <canvas
-              ref={canvasRef}
+              ref={setCanvasEl}
+              width={previewSize.width}
+              height={previewSize.height}
               className="block max-w-full max-h-[54dvh] w-auto h-auto rounded-[1px]"
             />
 
