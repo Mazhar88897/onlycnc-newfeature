@@ -86,3 +86,91 @@ export function findRepeatOverlap(object: VectorObject): RepeatOverlap | null {
   }
   return null;
 }
+
+function sortedSignatures(paths: VectorObject[]) {
+  return paths.map((path) => pathSignature(path)).sort();
+}
+
+function sameSignatureSet(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function candidateSymmetryOrders(basePaths: VectorObject[]): number[] {
+  const orders = new Set<number>([2, 3, 4, 5, 6, 8, 9, 10, 12]);
+  if (basePaths.length === 1) {
+    const n = basePaths[0]!.nodes.length;
+    for (let k = 2; k <= Math.min(64, n); k++) {
+      if (n % k === 0) orders.add(k);
+    }
+  } else {
+    const m = basePaths.length;
+    for (let k = 2; k <= Math.min(36, m); k++) {
+      if (m % k === 0) orders.add(k);
+    }
+  }
+  return [...orders].sort((a, b) => b - a);
+}
+
+/**
+ * Returns the smallest rotational sweep angle (in degrees, dividing 360) at which
+ * rotating the object around its active repeat pivot maps the entire object onto itself.
+ * For example: 180 for a centred ellipse/rectangle, 90 for a centred square, 360 for
+ * an off-centre or asymmetrical shape.
+ */
+export function findRotationalSymmetrySweep(object: VectorObject): number {
+  const baseObject: VectorObject = { ...object, effect: undefined };
+  let basePaths: VectorObject[];
+  try {
+    basePaths = evaluate([baseObject]);
+  } catch {
+    return 360;
+  }
+  if (basePaths.length === 0) return 360;
+  const baseSigs = sortedSignatures(basePaths);
+  const origin = object.effect?.origin ?? 4;
+  const customPivot = object.effect?.customPivot ?? null;
+
+  for (const order of candidateSymmetryOrders(basePaths)) {
+    const angle = 360 / order;
+    const probe: VectorObject = {
+      ...object,
+      effect: {
+        copies: 1,
+        angle,
+        moveX: 0,
+        moveY: 0,
+        scaleX: 100,
+        scaleY: 100,
+        reflectX: false,
+        reflectY: false,
+        origin,
+        customPivot,
+        visible: true,
+      },
+    };
+    try {
+      const evaluated = evaluate([probe]);
+      const rotated = evaluated.filter((path) => copyIndexFromId(path.id, object.id) === 1);
+      if (rotated.length === basePaths.length && sameSignatureSet(baseSigs, sortedSignatures(rotated))) {
+        return angle;
+      }
+    } catch {
+      // Ignore probe evaluation errors and fall back to a full 360° sweep.
+    }
+  }
+  return 360;
+}
+
+/**
+ * Computes the even rotation angle per copy to fill a full unique circle around
+ * the object's active repeat pivot without landing duplicate copies on top of earlier ones.
+ */
+export function fitFullCircleAngle(object: VectorObject): number {
+  const copies = Math.max(1, object.effect?.copies ?? 1);
+  const sweep = findRotationalSymmetrySweep(object);
+  return +(sweep / (copies + 1)).toFixed(4);
+}

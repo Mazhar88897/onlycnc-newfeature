@@ -4,7 +4,7 @@ import {
   Plus, RotateCw, Spline, Trash2, Ungroup, X,
 } from 'lucide-react';
 import { bounds, centerOfObject } from '@/lib/geometry';
-import { findRepeatOverlap } from '@/lib/repeat-overlap';
+import { findRepeatOverlap, fitFullCircleAngle } from '@/lib/repeat-overlap';
 import { defaultEffect, fromUnit, toUnit, type Primitive, type Unit, type VectorObject } from '@/lib/model';
 import { COORD_LIMIT, findObj, KIND_LABEL, MAX_COPIES } from '@/lib/editor';
 import { cn } from '@/lib/utils';
@@ -243,6 +243,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
   const [modeById, setModeById] = useState<Record<string, RepeatPreset>>({});
   const o = ed.roots.length === 1 ? findObj(ed.doc.objects, ed.roots[0]) : undefined;
   const overlap = useMemo(() => o ? findRepeatOverlap(o) : null, [o]);
+  const fullCircleAngle = useMemo(() => (o?.effect ? fitFullCircleAngle(o) : 30), [o]);
   if (!o) {
     return (
       <Section title="Repeat effect" testId="panel-effect">
@@ -277,7 +278,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
     setModeById((m) => ({ ...m, [o.id]: next }));
     if (next === 'circular') {
       const copies = Math.max(1, e.copies);
-      const angle = Math.abs(e.angle) > 1e-6 ? e.angle : +(360 / (copies + 1)).toFixed(4);
+      const angle = Math.abs(e.angle) > 1e-6 ? e.angle : fullCircleAngle;
       set({
         copies,
         angle,
@@ -304,6 +305,20 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
         customPivot: null,
       });
     }
+  };
+
+  const fitFullCircle = () => {
+    const copies = Math.max(1, e.copies);
+    set({
+      copies,
+      angle: fullCircleAngle,
+      moveX: 0,
+      moveY: 0,
+      scaleX: 100,
+      scaleY: 100,
+      reflectX: false,
+      reflectY: false,
+    });
   };
 
   return (
@@ -359,7 +374,10 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
             <NumField label="Exact" value={e.angle} min={-3600} max={3600} step={0.1} suffix="°" onCommit={(v) => set({ angle: v })} testId="input-effect-angle" />
           </div>
           {preset === 'circular' && (
-            <div className="flex items-center">
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn testId="button-fit-full-circle" tone="teal" className="flex-1" onClick={fitFullCircle}>
+                <RotateCw className="h-3.5 w-3.5" /> Fit full circle ({+fullCircleAngle.toFixed(2)}°)
+              </Btn>
               <button
                 type="button"
                 data-testid="button-pivot-to-guide"

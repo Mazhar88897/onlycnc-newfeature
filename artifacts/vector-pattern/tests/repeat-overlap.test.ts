@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultEffect, type Node, type VectorObject } from '../src/lib/model.ts';
-import { findRepeatOverlap } from '../src/lib/repeat-overlap.ts';
+import { findRepeatOverlap, findRotationalSymmetrySweep, fitFullCircleAngle } from '../src/lib/repeat-overlap.ts';
 
 const node = (x: number, y: number): Node => ({
   point: { x, y },
@@ -72,4 +72,34 @@ test('hidden repeats and zero copies do not produce overlap warnings', () => {
   line.effect!.copies = 1;
   line.effect!.visible = false;
   assert.equal(findRepeatOverlap(line), null);
+});
+
+test('symmetry-aware fit full circle uses 180° for centred ellipses/rectangles and avoids duplicates', () => {
+  const rect = shape([node(0, 0), node(10, 0), node(10, 4), node(0, 4)], true);
+  rect.effect!.copies = 11;
+  assert.equal(findRotationalSymmetrySweep(rect), 180);
+  const angle = fitFullCircleAngle(rect);
+  assert.equal(angle, 15);
+  rect.effect!.angle = angle;
+  assert.equal(findRepeatOverlap(rect), null);
+});
+
+test('symmetry-aware fit full circle uses 90° for a centred square and 360° when off-centre or asymmetrical', () => {
+  const square = shape([node(0, 0), node(10, 0), node(10, 10), node(0, 10)], true);
+  square.effect!.copies = 5;
+  assert.equal(findRotationalSymmetrySweep(square), 90);
+  assert.equal(fitFullCircleAngle(square), 15);
+
+  // Move pivot off-centre -> symmetry drops to 360°
+  square.effect!.customPivot = { x: 25, y: 25 };
+  assert.equal(findRotationalSymmetrySweep(square), 360);
+  assert.equal(fitFullCircleAngle(square), 60);
+
+  // Asymmetrical shape centred on its pivot -> 360°
+  const asymmetrical = shape([
+    node(0, 0), node(6, 0), node(6, 2), node(2, 2), node(2, 5), node(0, 5),
+  ], true);
+  asymmetrical.effect!.copies = 11;
+  assert.equal(findRotationalSymmetrySweep(asymmetrical), 360);
+  assert.equal(fitFullCircleAngle(asymmetrical), 30);
 });
