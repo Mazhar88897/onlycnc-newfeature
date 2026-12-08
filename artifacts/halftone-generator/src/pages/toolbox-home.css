@@ -109,7 +109,9 @@
 .art-dots svg { color: #00b9ad; opacity: .82; transform-origin: 50% 50%; transition: transform .32s ease, opacity .32s ease, filter .32s ease; }
 .workflow-card:hover .art-dots svg { transform: translateY(-2px) rotate(-8deg) scale(1.04); opacity: 1; filter: drop-shadow(0 0 7px rgba(0,185,173,.2)); }
 .art-vector svg { color: #00b9ad; opacity: .78; transition: transform .3s; }
-.workflow-card:hover .art-vector svg { transform: rotate(8deg) scale(1.04); }
+.workflow-card:hover .art-vector:not(.art-vector-pattern) svg { transform: rotate(8deg) scale(1.04); }
+.art-vector-pattern .vector-rosette { transform-origin: 90px 62px; transition: transform .35s ease; }
+.workflow-card:hover .art-vector-pattern .vector-rosette { transform: rotate(10deg) scale(1.04); }
 .workflow-card-bottom { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: auto; }
 .workflow-copy { min-width: 0; }
 .workflow-icon { display: inline-flex; color: var(--tb-teal); margin-bottom: 8px; }

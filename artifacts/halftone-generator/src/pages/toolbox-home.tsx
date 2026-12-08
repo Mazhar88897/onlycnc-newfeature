@@ -95,18 +95,30 @@ function PatternGraphic({ kind }: { kind: string }) {
     );
   }
   return (
-    <div className="toolbox-art art-vector" aria-hidden="true">
+    <div className="toolbox-art art-vector art-vector-pattern" aria-hidden="true">
       <svg viewBox="0 0 180 118" fill="none">
-        <text x="90" y="10" textAnchor="middle" fill="currentColor" fontFamily="monospace" fontSize="5.5" letterSpacing=".4">Ø 30.00 mm</text>
-        <circle cx="90" cy="61" r="47" stroke="currentColor" strokeWidth=".8" strokeDasharray="3 2.5" opacity=".8" />
-        <g stroke="currentColor" strokeWidth=".72" opacity=".72">
-          {Array.from({ length: 18 }, (_, i) => (
-            <ellipse key={i} cx="90" cy="61" rx="44" ry="7.5" transform={`rotate(${i * 10} 90 61)`} />
-          ))}
+        {/* Subtle wide work-area guides to balance visual width with adjacent cards */}
+        <g stroke="currentColor" opacity=".24">
+          <line x1="12" y1="62" x2="168" y2="62" strokeWidth=".65" strokeDasharray="2.5 3" />
+          <line x1="90" y1="14" x2="90" y2="112" strokeWidth=".65" strokeDasharray="2.5 3" />
+          <path d="M16 24V16h8M156 16h8v8M16 100v8h8M156 108h8v-8" strokeWidth=".8" />
+          <line x1="16" y1="42" x2="22" y2="42" strokeWidth=".7" />
+          <line x1="16" y1="82" x2="22" y2="82" strokeWidth=".7" />
+          <line x1="158" y1="42" x2="164" y2="42" strokeWidth=".7" />
+          <line x1="158" y1="82" x2="164" y2="82" strokeWidth=".7" />
         </g>
-        <circle cx="90" cy="61" r="9" fill="#151c22" stroke="currentColor" strokeWidth="1.1" />
-        <path d="M86.5 61h7M90 57.5v7" stroke="currentColor" strokeWidth=".8" />
-        <rect x="134.5" y="58.5" width="5" height="5" fill="#151c22" stroke="currentColor" strokeWidth="1" />
+        <text x="90" y="9" textAnchor="middle" fill="currentColor" fontFamily="monospace" fontSize="5.8" letterSpacing=".45" opacity=".88">Ø 30.00 mm</text>
+        <g className="vector-rosette">
+          <circle cx="90" cy="62" r="49" stroke="currentColor" strokeWidth=".85" strokeDasharray="3 2.5" opacity=".82" />
+          <g stroke="currentColor" strokeWidth=".75" opacity=".76">
+            {Array.from({ length: 18 }, (_, i) => (
+              <ellipse key={i} cx="90" cy="62" rx="46" ry="8" transform={`rotate(${i * 10} 90 62)`} />
+            ))}
+          </g>
+          <circle cx="90" cy="62" r="9.5" fill="#151c22" stroke="currentColor" strokeWidth="1.1" />
+          <path d="M86.2 62h7.6M90 58.2v7.6" stroke="currentColor" strokeWidth=".85" />
+          <rect x="136.5" y="59.5" width="5" height="5" fill="#151c22" stroke="currentColor" strokeWidth="1" />
+        </g>
       </svg>
     </div>
   );
