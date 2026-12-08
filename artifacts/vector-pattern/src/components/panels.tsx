@@ -253,7 +253,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
   if (!o.effect) {
     return (
       <Section title="Repeat effect" testId="panel-effect">
-        <Btn testId="button-add-effect" tone="teal" className="w-full" onClick={() => ed.actions.addEffect(o.id)}><Plus className="h-3.5 w-3.5" /> Add repeat to {o.name}</Btn>
+        <Btn testId="button-add-effect" tone="teal" className="w-full" onClick={() => ed.actions.addEffect(o.id)}><Plus className="h-3.5 w-3.5" /> Apply repeat effect</Btn>
         <Hint label="How repeats work">Each copy applies the transform to the previous one: scale and reflection about a fixed pivot, then rotate, then move.</Hint>
       </Section>
     );
