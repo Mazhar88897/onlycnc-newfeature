@@ -166,7 +166,7 @@ export function Card({ selected, onClick, title, children, testId, disabled, not
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="mt-3 first:mt-0 overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+    <section className="shrink-0 mt-3 first:mt-0 overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
       <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 py-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</h3>
         {aside}

@@ -47,7 +47,7 @@ interface SectionProps {
 function Section({ title, summary, defaultOpen = true, testId, children }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div data-testid={testId} className="border border-border/60 rounded-lg overflow-hidden">
+    <div data-testid={testId} className="shrink-0 border border-border/60 rounded-lg overflow-hidden">
       <button
         type="button"
         data-testid={testId ? `toggle-${testId}` : undefined}

@@ -129,7 +129,7 @@ function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section data-testid={testId} className="overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+    <section data-testid={testId} className="shrink-0 overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
       <header className={cn('flex items-center justify-between gap-2 bg-muted/20 px-3 min-h-9', (!collapsible || open) && 'border-b border-border/60')}>
         {collapsible ? (
           <button
@@ -874,7 +874,7 @@ export default function HalftonePage() {
         {/* Settings panel */}
         <aside className={cn(
           mobilePanel === 'settings' ? 'flex' : 'hidden',
-          'md:flex md:w-[350px] shrink-0 min-h-0 flex-1 md:flex-none flex-col overflow-y-auto thin-scroll bg-[#101317] border-r border-[#262c35] p-3 space-y-3',
+          'md:flex md:w-[350px] shrink-0 min-h-0 flex-1 md:flex-none flex-col overflow-y-auto thin-scroll bg-[#101317] border-r border-[#262c35] p-3 space-y-3 [&>*]:shrink-0',
         )}>
           {draftBanner && (
             <div data-testid="status-draft-banner" role="status" className="rounded-lg border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">

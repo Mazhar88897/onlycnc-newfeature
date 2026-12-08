@@ -8,7 +8,7 @@ export function Section({ title, children, aside, testId, collapsible = false }:
   const [open, setOpen] = useState(true);
   const contentId = testId ? `${testId}-content` : undefined;
   return (
-    <section data-testid={testId} className="panel-in overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+    <section data-testid={testId} className="panel-in shrink-0 overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
       <header className={cn('flex items-center justify-between gap-2 bg-muted/20 px-3 min-h-9', (!collapsible || open) && 'border-b border-border/60')}>
         {collapsible ? (
           <button
