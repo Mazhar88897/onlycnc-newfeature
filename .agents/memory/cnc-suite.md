@@ -23,3 +23,9 @@ Minimum hole size must always be zero; it is not a user-adjustable machining lim
 **How to apply:** Allow arbitrarily small positive holes from image tones and omit zero-size holes. Show only the full-auto Recommended Settings action, which can tune image settings, maximum hole size, spacing, and material gap together.
 
 **Why:** The user asked to remove the two narrower recommendation buttons and leave only full auto, to simplify the path from image upload to a finished result.
+
+Shared UI styling across all Only CNCs tools uses rounded section cards with uppercase section headers, sentence-case field labels, rounded buttons/inputs, and custom dark up/down chevron steppers on number fields (never native browser spinners).
+
+**Why:** The user explicitly chose the rounded, cleaner look from the Feed and Speed Grid Generator paired with sentence-case field labels (to avoid wrapping on longer labels) and custom dark steppers like Spoilboard across all tools.
+
+**How to apply:** Use this shared control language in every existing and new CNC tool so all tools feel like one cohesive product.

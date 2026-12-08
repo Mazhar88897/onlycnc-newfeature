@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type Ref } from "react";
-import { CircleHelp } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleHelp } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface InputFieldProps {
@@ -40,7 +40,7 @@ function HelpTooltip({ label, text, testId, inputId }: { label: string; text: st
 function FieldLabel({ label, helpText, htmlFor, helpTestId }: { label: string; helpText?: string; htmlFor?: string; helpTestId?: string }) {
   return (
     <div className="flex min-h-4 items-center gap-1">
-      <label htmlFor={htmlFor} className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-muted-foreground">
         {label}
       </label>
       {helpText && <HelpTooltip label={label} text={helpText} testId={helpTestId} inputId={htmlFor} />}
@@ -58,36 +58,87 @@ export function InputField({ label, helpText, value, onChange, min, max, step = 
     }
   }, [value]);
 
+  const numericCurrent = (() => {
+    const parsed = draft.trim() === "" ? Number(value) : Number(draft);
+    return Number.isFinite(parsed) ? parsed : 0;
+  })();
+
+  const stepDecimals = (() => {
+    const str = String(step);
+    const dot = str.indexOf(".");
+    return dot === -1 ? 0 : Math.min(6, str.length - dot - 1);
+  })();
+
+  const nudge = (direction: -1 | 1) => {
+    let next = numericCurrent + direction * step;
+    if (min !== undefined) next = Math.max(min, next);
+    if (max !== undefined) next = Math.min(max, next);
+    next = Number(next.toFixed(Math.max(stepDecimals, 4)));
+    setDraft(String(next));
+    onChange(next);
+  };
+
+  const canDown = min === undefined || numericCurrent - step >= min - 1e-10;
+  const canUp = max === undefined || numericCurrent + step <= max + 1e-10;
+
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
         <FieldLabel label={label} helpText={helpText} htmlFor={testId} helpTestId={testId ? `help-${testId}` : undefined} />
-        {unit && <span className="text-xs text-muted-foreground/60 normal-case">({unit})</span>}
+        {unit && <span className="text-[11px] text-muted-foreground/70">({unit})</span>}
       </div>
-      <input
-        ref={inputRef}
-        id={testId}
-        type="number"
-        value={draft}
-        onFocus={() => { editing.current = true; }}
-        onChange={(e) => {
-          const next = e.target.value;
-          setDraft(next);
-          onChange(next.trim() === "" ? Number.NaN : Number(next));
-        }}
-        onBlur={(event) => {
-          editing.current = false;
-          const parsed = draft.trim() === "" ? Number.NaN : Number(draft);
-          if (Number.isFinite(parsed)) setDraft(String(parsed));
-          onChange(parsed);
-          onBlur?.(parsed, event);
-        }}
-        min={min}
-        max={max}
-        step={step}
-        data-testid={testId}
-        className="w-full bg-muted/50 border border-border rounded-md px-3 py-1.5 text-sm font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors"
-      />
+      <div className="flex h-9 items-center overflow-hidden rounded-md border border-border bg-muted/50 transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/40">
+        <input
+          ref={inputRef}
+          id={testId}
+          type="number"
+          value={draft}
+          onFocus={() => { editing.current = true; }}
+          onChange={(e) => {
+            const next = e.target.value;
+            setDraft(next);
+            onChange(next.trim() === "" ? Number.NaN : Number(next));
+          }}
+          onBlur={(event) => {
+            editing.current = false;
+            const parsed = draft.trim() === "" ? Number.NaN : Number(draft);
+            if (Number.isFinite(parsed)) setDraft(String(parsed));
+            onChange(parsed);
+            onBlur?.(parsed, event);
+          }}
+          min={min}
+          max={max}
+          step={step}
+          data-testid={testId}
+          className="w-full min-w-0 bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <span className="flex h-full shrink-0 flex-col border-l border-border">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Increase ${label}`}
+            title={`Increase ${label}`}
+            data-testid={testId ? `button-step-up-${testId}` : undefined}
+            disabled={!canUp}
+            onClick={() => nudge(1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Decrease ${label}`}
+            title={`Decrease ${label}`}
+            data-testid={testId ? `button-step-down-${testId}` : undefined}
+            disabled={!canDown}
+            onClick={() => nudge(-1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center border-t border-border/60 text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </span>
+      </div>
     </div>
   );
 }

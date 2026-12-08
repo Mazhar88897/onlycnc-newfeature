@@ -279,7 +279,7 @@ export default function Generator() {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <span
             data-testid="status-draft-state"
-            className={`hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
+            className={`hidden xl:inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${
               storageError || validationError
                 ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
                 : "border-[#262c35] bg-[#0b0e12] text-[#8a96a3]"
@@ -293,27 +293,27 @@ export default function Generator() {
             onClick={handleUnitToggle}
             title="Display units only — G-code always outputs mm (G21)"
             data-testid="toggle-unit"
-            className="flex items-center border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px] text-[11px] font-medium"
+            className="flex items-center rounded-md border border-[#262c35] bg-muted/30 p-0.5 text-[11px] font-medium"
           >
-            <span className={`px-2 h-6 grid place-items-center rounded-[1px] transition-colors ${unit === "mm" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>mm</span>
-            <span className={`px-2 h-6 grid place-items-center rounded-[1px] transition-colors ${unit === "in" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>in</span>
+            <span className={`px-2 h-6 grid place-items-center rounded-sm transition-colors ${unit === "mm" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>mm</span>
+            <span className={`px-2 h-6 grid place-items-center rounded-sm transition-colors ${unit === "in" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>in</span>
           </button>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors"
+            className="h-8 px-2.5 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-md text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors"
             data-testid="button-open-guide"
             aria-label="How to use"
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline text-[11.5px]">How to use</span>
+            <span className="hidden sm:inline text-[12px]">How to use</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
             data-testid="button-reset"
             title="Clear saved draft and reset to defaults"
-            className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"
+            className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-md text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Reset</span>

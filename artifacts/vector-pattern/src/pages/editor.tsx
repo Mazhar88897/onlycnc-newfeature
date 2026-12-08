@@ -158,7 +158,7 @@ export default function EditorPage() {
             data-testid="button-home"
             aria-label="Toolbox home"
             title="Back to CNC Toolbox home"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border border-transparent px-2 text-[12px] text-[#9aa6b2] transition-colors hover:border-[#262c35] hover:text-[#e3e9ee]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 text-[12px] text-[#9aa6b2] transition-colors hover:border-[#262c35] hover:text-[#e3e9ee]"
           >
             <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Home</span>
@@ -166,11 +166,11 @@ export default function EditorPage() {
           <span className="h-4 w-px bg-[#262c35] shrink-0" aria-hidden="true" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button data-testid="button-tools" aria-label="Choose Only CNCs tool" className="flex items-center gap-1.5 h-8 px-1.5 sm:px-2.5 text-[12px] text-[#d6dee5] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors">
+              <button data-testid="button-tools" aria-label="Choose Only CNCs tool" className="flex items-center gap-1.5 h-8 px-1.5 sm:px-2.5 text-[12px] text-[#d6dee5] border border-transparent hover:border-[#262c35] rounded-md transition-colors">
                 <span className="text-[#8b98a5]">Tools</span><span className="hidden md:inline">/ Vector Pattern Tool</span><ChevronDown className="h-3.5 w-3.5 text-[#8b98a5]" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72 rounded-[3px] border-[#262c35] bg-[#101317]">
+            <DropdownMenuContent align="start" className="w-72 rounded-lg border-[#262c35] bg-[#101317]">
               <DropdownMenuLabel className="text-[10.5px] uppercase tracking-[0.14em] text-[#8b98a5]">Only CNCs tools</DropdownMenuLabel>
               <DropdownMenuItem asChild>
                 <a data-testid="link-toolbox-home" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
@@ -223,7 +223,7 @@ export default function EditorPage() {
           <span
             data-testid="status-draft-state"
             className={cn(
-              'hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px]',
+              'hidden xl:inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]',
               ed.storageError
                 ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
                 : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]',
@@ -237,11 +237,11 @@ export default function EditorPage() {
             <button data-testid="button-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!ed.hist.future.length} onClick={ed.redo} className="h-8 w-8 grid place-items-center border border-l-0 border-[#262c35] rounded-r-[2px] text-[#9aa6b2] hover:text-[#00b9b3] disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
           </div>
           <Segmented testId="toggle-unit" size="sm" value={unit} onChange={(u) => ed.actions.setDoc({ unit: u })} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }, { value: 'px', label: 'px' }]} />
-          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-md text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
-          <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace and saved draft" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] disabled:opacity-30">
+          <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace and saved draft" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-md text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] disabled:opacity-30">
             <FilePlus2 className="h-3.5 w-3.5" /> New
           </button>
           <Btn testId="button-export" title="Export SVG" tone="solid" disabled={!ed.doc.objects.length} onClick={ed.actions.exportSvg}><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Export SVG</span></Btn>
@@ -275,7 +275,7 @@ export default function EditorPage() {
                 aria-pressed={tool === t.id}
                 title={`${t.label} (${t.key})`}
                 onClick={() => setTool(t.id)}
-                className={cn('relative h-9 w-9 shrink-0 grid place-items-center rounded-[2px] border transition-colors',
+                className={cn('relative h-9 w-9 shrink-0 grid place-items-center rounded-md border transition-colors',
                   tool === t.id ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f]' : 'border-transparent text-[#8b98a5] hover:text-[#e3e9ee] hover:border-[#262c35]')}
               >
                 {t.icon}
@@ -291,7 +291,7 @@ export default function EditorPage() {
             title="Import SVG or DXF. EPS and AI must be exported as SVG or DXF."
             disabled={importing}
             onClick={() => importInputRef.current?.click()}
-            className="relative h-9 w-9 shrink-0 grid place-items-center rounded-[2px] border border-transparent text-[#8b98a5] hover:text-[#e3e9ee] hover:border-[#262c35] transition-colors disabled:opacity-40"
+            className="relative h-9 w-9 shrink-0 grid place-items-center rounded-md border border-transparent text-[#8b98a5] hover:text-[#e3e9ee] hover:border-[#262c35] transition-colors disabled:opacity-40"
           >
             <FileUp className="h-4 w-4" />
             <span className="absolute bottom-[1px] right-[3px] font-mono text-[8px] text-[#4b5662]">{importing ? '…' : 'I'}</span>
@@ -303,7 +303,7 @@ export default function EditorPage() {
           <div ref={wsRef} className="relative flex-1 min-h-0">
             <Workspace ed={ed} tool={tool} view={view} setView={setView} grid={grid} fitKey={fitKey} onCursor={setCursor} />
             {empty && tool === 'select' && !onboardingDismissed && <Onboarding onExample={ed.actions.loadExample} onDraw={() => setTool('star')} onHelp={() => setHelp(true)} onDismiss={dismissOnboarding} />}
-            <div className="absolute right-3 bottom-3 flex items-center border border-[#262c35] bg-[#101317]/95 rounded-[2px]">
+            <div className="absolute right-3 bottom-3 flex items-center border border-[#262c35] bg-[#101317]/95 rounded-md">
               <button data-testid="button-zoom-out" aria-label="Zoom out" onClick={() => zoomBy(0.8)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Minus className="h-3.5 w-3.5" /></button>
               <span data-testid="text-zoom" className="w-14 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round((view.s / (96 / 25.4)) * 100)}%</span>
               <button data-testid="button-zoom-in" aria-label="Zoom in" onClick={() => zoomBy(1.25)} className="h-8 w-8 grid place-items-center text-[#8b98a5] hover:text-[#00b9b3]"><Plus className="h-3.5 w-3.5" /></button>
@@ -325,7 +325,7 @@ export default function EditorPage() {
         {/* inspector */}
         <aside className="lg:w-[340px] shrink-0 lg:overflow-y-auto thin-scroll bg-[#101317] border-t lg:border-t-0 lg:border-l border-[#262c35] p-3 space-y-3">
           {ed.draftRestored && (
-            <div data-testid="status-draft-banner" role="status" className="rounded-[3px] border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
+            <div data-testid="status-draft-banner" role="status" className="rounded-lg border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
               <span>Restored your saved Vector Pattern draft.</span>
               <span className="flex shrink-0 gap-2">
                 <button type="button" onClick={ed.actions.clear} className="text-[#5fe0db] underline">Clear</button>
@@ -334,7 +334,7 @@ export default function EditorPage() {
             </div>
           )}
           {ed.storageError && (
-            <div role="status" className="rounded-[3px] border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
+            <div role="status" className="rounded-lg border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
               {ed.storageError}
             </div>
           )}
@@ -363,7 +363,7 @@ export default function EditorPage() {
                   {ed.roots.length === 1 && <EffectPanel ed={ed} />}
                 </>
               ) : (
-                <div data-testid="hint-select-object" className="rounded-[3px] border border-[#262c35] bg-[#0d1216] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#9aa6b2]">
+                <div data-testid="hint-select-object" className="rounded-lg border border-[#262c35] bg-[#0d1216] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#9aa6b2]">
                   Select a shape on the canvas or in Layers to edit its size, alignment, or repeat effect.
                 </div>
               )}
@@ -385,7 +385,7 @@ function Onboarding({ onExample, onDraw, onHelp, onDismiss }: { onExample: () =>
   const steps = ['Draw', 'Repeat', 'Expand', 'Crop', 'Export'];
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center px-3">
-      <div data-testid="panel-onboarding" className="panel-in pointer-events-auto w-full max-w-[460px] border border-[#262c35] bg-[#101317]/97 rounded-[3px] shadow-[0_18px_40px_-18px_rgba(0,0,0,.8)]">
+      <div data-testid="panel-onboarding" className="panel-in pointer-events-auto w-full max-w-[460px] border border-[#262c35] bg-[#101317]/97 rounded-lg shadow-[0_18px_40px_-18px_rgba(0,0,0,.8)]">
         <div className="px-4 pt-3.5 pb-3">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -398,7 +398,7 @@ function Onboarding({ onExample, onDraw, onHelp, onDismiss }: { onExample: () =>
               aria-label="Close empty workspace guide"
               title="Close guide"
               onClick={onDismiss}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-[2px] border border-transparent text-[#7d8b9a] transition-colors hover:border-[#262c35] hover:bg-[#1a2028] hover:text-[#f1f5f8]"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-transparent text-[#7d8b9a] transition-colors hover:border-[#262c35] hover:bg-[#1a2028] hover:text-[#f1f5f8]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

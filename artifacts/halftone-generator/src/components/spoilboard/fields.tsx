@@ -71,7 +71,7 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
   return (
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-1">
-        <label htmlFor={id} className="block text-[11.5px] text-[#9aa6b2]">{label}</label>
+        <label htmlFor={id} className="block text-xs font-medium text-[#9aa6b2]">{label}</label>
         {limits && (
           <Popover>
             <PopoverTrigger asChild>
@@ -79,38 +79,38 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
                 type="button"
                 aria-label={`${label} limits`}
                 title={`Valid range: ${limits}`}
-                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] text-[#6d7a87] hover:text-[#c4ced7]"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#6d7a87] hover:text-[#c4ced7]"
               >
                 <Info className="h-3 w-3" aria-hidden="true" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={6} className="z-[70] w-56 rounded-[3px] border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
+            <PopoverContent align="end" sideOffset={6} className="z-[70] w-56 rounded-lg border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
               <p className="font-medium text-[#e8eef3]">{label}</p>
               <p className="mt-0.5 text-[#9aa6b2]">Allowed range: {limits}</p>
             </PopoverContent>
           </Popover>
         )}
       </div>
-      <div className={`flex items-center rounded-[3px] border bg-[#0b0e12] ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3]'}`}>
+      <div className={`flex h-9 items-center overflow-hidden rounded-md border bg-muted/50 transition-colors ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3] focus-within:ring-1 focus-within:ring-[#00b9b3]/40'}`}>
         <input
           id={id} data-testid={testId} type="number" step={step}
           min={positive ? Math.max(step, minD ?? step) : minD}
           max={maxD} disabled={disabled}
           value={text} onChange={e => commit(e.target.value)}
           aria-invalid={!!error} aria-describedby={error || hint ? `${id}-h` : undefined}
-          className="spoilboard-number-input w-full min-w-0 bg-transparent px-2 py-1.5 font-mono text-[12.5px] text-[#e8eef3] outline-none disabled:opacity-40"
+          className="spoilboard-number-input w-full min-w-0 bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-[#e8eef3] outline-none disabled:opacity-40"
         />
-        <span className="flex h-[30px] shrink-0 flex-col border-l border-[#262c35]">
-          <button type="button" aria-label={`Increase ${label}`} title={`Increase ${label}`} data-testid={`button-step-up-${testId}`}
-            disabled={!canUp} onClick={() => nudge(1)} className="grid h-1/2 w-7 flex-1 place-items-center text-[#8a96a3] hover:bg-[#00b9b3]/10 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
+        {suffix && <span className="pr-2 font-mono text-[11px] text-[#7d8b9a]">{suffix}</span>}
+        <span className="flex h-full shrink-0 flex-col border-l border-[#262c35]">
+          <button type="button" tabIndex={-1} aria-label={`Increase ${label}`} title={`Increase ${label}`} data-testid={`button-step-up-${testId}`}
+            disabled={!canUp} onClick={() => nudge(1)} className="grid h-1/2 w-6 flex-1 place-items-center text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
             <ChevronUp className="h-3 w-3" />
           </button>
-          <button type="button" aria-label={`Decrease ${label}`} title={`Decrease ${label}`} data-testid={`button-step-down-${testId}`}
-            disabled={!canDown} onClick={() => nudge(-1)} className="grid h-1/2 w-7 flex-1 place-items-center text-[#8a96a3] hover:bg-[#00b9b3]/10 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
+          <button type="button" tabIndex={-1} aria-label={`Decrease ${label}`} title={`Decrease ${label}`} data-testid={`button-step-down-${testId}`}
+            disabled={!canDown} onClick={() => nudge(-1)} className="grid h-1/2 w-6 flex-1 place-items-center border-t border-[#262c35]/70 text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30">
             <ChevronDown className="h-3 w-3" />
           </button>
         </span>
-        {suffix && <span className="pr-2 font-mono text-[11px] text-[#7d8b9a]">{suffix}</span>}
       </div>
       {(error || hint) && (
         <p id={`${id}-h`} className={`mt-1 text-[10.5px] leading-snug ${error ? 'text-[#e5534b]' : 'text-[#8a96a3]'}`}>
@@ -124,12 +124,12 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
 export function Seg<T extends string>({ label, value, options, onChange, testId }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; testId: string }) {
   return (
     <div role="radiogroup" aria-label={label} className="min-w-0">
-      <div className="text-[11px] text-[#8a96a3] mb-1">{label}</div>
-      <div className="flex flex-wrap gap-1">
+      <div className="mb-1 text-xs font-medium text-[#9aa6b2]">{label}</div>
+      <div className="flex flex-wrap gap-1 rounded-md bg-muted/30 p-0.5">
         {options.map(o => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} data-testid={`${testId}-${o.value}`}
             onClick={() => onChange(o.value)}
-            className={`rounded-[3px] border px-2.5 py-1.5 text-[11.5px] transition-colors ${value === o.value ? 'border-[#00b9b3] bg-[#00b9b3]/10 text-[#5fe0db]' : 'border-[#262c35] text-[#a9b4bf] hover:border-[#3a434f]'}`}>
+            className={`flex-1 rounded-sm px-2.5 py-1.5 text-xs font-medium transition-all ${value === o.value ? 'bg-[#00b9b3] text-[#04201f] shadow-sm' : 'text-[#9aa6b2] hover:text-[#e8eef3]'}`}>
             {o.label}
           </button>
         ))}
@@ -156,22 +156,22 @@ export function Toggle({ label, checked, onChange, testId, description }: { labe
 export function Card({ selected, onClick, title, children, testId, disabled, note }: { selected: boolean; onClick: () => void; title: string; children: ReactNode; testId: string; disabled?: boolean; note?: string }) {
   return (
     <button type="button" aria-pressed={selected} data-testid={testId} disabled={disabled} onClick={onClick}
-      className={`flex flex-col gap-1.5 rounded-[3px] border p-2 text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${selected ? 'border-[#00b9b3] bg-[#00b9b3]/[0.07]' : 'border-[#262c35] hover:border-[#3a434f]'}`}>
-      <div className="aspect-[4/3] w-full rounded-[2px] bg-[#0b0e12] p-1.5">{children}</div>
-      <span className={`text-[11.5px] ${selected ? 'text-[#5fe0db]' : 'text-[#c4ced7]'}`}>{title}</span>
-      {note && <span className="text-[10px] text-[#5f6c78] leading-snug">{note}</span>}
+      className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${selected ? 'border-[#00b9b3] bg-[#00b9b3]/[0.07]' : 'border-[#262c35] hover:border-[#3a434f]'}`}>
+      <div className="aspect-[4/3] w-full rounded-md bg-[#0b0e12] p-1.5">{children}</div>
+      <span className={`text-xs font-medium ${selected ? 'text-[#5fe0db]' : 'text-[#c4ced7]'}`}>{title}</span>
+      {note && <span className="text-[10.5px] text-[#7d8b9a] leading-snug">{note}</span>}
     </button>
   );
 }
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="border-t border-[#1c2129] pt-3 mt-3 first:mt-0 first:border-0 first:pt-0">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a96a3]">{title}</h3>
+    <section className="mt-3 first:mt-0 overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 py-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</h3>
         {aside}
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="space-y-3 p-3">{children}</div>
     </section>
   );
 }
@@ -188,7 +188,7 @@ export function InfoDisclosure({ label, children }: { label: string; children: R
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="z-[70] w-72 max-w-[calc(100vw-24px)] rounded-[3px] border-[#323b46] bg-[#151b22] p-3 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
+      <PopoverContent align="start" sideOffset={6} className="z-[70] w-72 max-w-[calc(100vw-24px)] rounded-lg border-[#323b46] bg-[#151b22] p-3 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
         <p className="mb-1 text-[11px] font-semibold text-[#5fe0db]">{label}</p>
         {children}
       </PopoverContent>

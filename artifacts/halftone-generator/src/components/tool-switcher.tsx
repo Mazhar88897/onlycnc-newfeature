@@ -44,7 +44,7 @@ export function ToolSwitcher({ current, className = '' }: { current: 'grid' | 'h
         data-testid="button-home"
         aria-label="Toolbox home"
         title="Back to CNC Toolbox home"
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border border-transparent px-2 text-[12px] text-[#9aa6b2] transition-colors hover:border-[#262c35] hover:text-[#e3e9ee]"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 text-[12px] text-[#9aa6b2] transition-colors hover:border-[#262c35] hover:text-[#e3e9ee]"
       >
         <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">Home</span>
@@ -56,14 +56,14 @@ export function ToolSwitcher({ current, className = '' }: { current: 'grid' | 'h
             type="button"
             data-testid="button-tools"
             aria-label="Choose Only CNCs tool"
-            className="flex min-w-0 items-center gap-1.5 h-8 px-1.5 sm:px-2.5 text-[12px] text-[#d6dee5] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors"
+            className="flex min-w-0 items-center gap-1.5 h-8 px-1.5 sm:px-2.5 text-[12px] text-[#d6dee5] border border-transparent hover:border-[#262c35] rounded-md transition-colors"
           >
             <span className="text-[#8b98a5]">Tools</span>
             <span className="hidden md:inline truncate">/ {selected.title}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8b98a5]" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72 rounded-[3px] border-[#262c35] bg-[#101317]">
+        <DropdownMenuContent align="start" className="w-72 rounded-lg border-[#262c35] bg-[#101317]">
           <DropdownMenuLabel className="text-[10.5px] uppercase tracking-[0.14em] text-[#8b98a5]">Only CNCs tools</DropdownMenuLabel>
           {TOOLS.map((tool, index) => (
             <div key={tool.id}>

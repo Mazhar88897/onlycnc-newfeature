@@ -194,7 +194,7 @@ export default function SpoilboardGenerator() {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <span
             data-testid="status-draft-state"
-            className={`hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
+            className={`hidden xl:inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${
               storageError || !schemaOk
                 ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
                 : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]'
@@ -203,23 +203,23 @@ export default function SpoilboardGenerator() {
             <span className={`h-1.5 w-1.5 rounded-full ${storageError || !schemaOk ? 'bg-[#e3a73b]' : 'bg-[#00b9b3]'}`} />
             {storageError ? 'Not autosaved' : !schemaOk ? 'Unsaved edits' : 'Draft saved locally'}
           </span>
-          <div className="flex border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px]" role="group" aria-label="Display units">
+          <div className="flex rounded-md border border-[#262c35] bg-muted/30 p-0.5" role="group" aria-label="Display units">
             {(['mm', 'in'] as const).map(u => (
               <button
                 key={u}
                 type="button"
                 data-testid={`header-unit-${u}`}
                 onClick={() => update(x => { x.unit = u; })}
-                className={`px-2 h-6 rounded-[1px] text-[11px] font-medium transition-colors ${config.unit === u ? 'bg-[#00b9b3] text-[#04201f]' : 'text-[#8b98a5] hover:text-[#e3e9ee]'}`}
+                className={`px-2 h-6 rounded-sm text-[11px] font-medium transition-colors ${config.unit === u ? 'bg-[#00b9b3] text-[#04201f]' : 'text-[#8b98a5] hover:text-[#e3e9ee]'}`}
               >
                 {u}
               </button>
             ))}
           </div>
-          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden md:inline">Open</span></button>
-          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#00b9b3]/50 px-2.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden md:inline">Save</span></button>
-          <button type="button" aria-label="How to use" data-testid="button-help" onClick={() => setHelpOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#9aa6b2] hover:border-[#00b9b3]/50 hover:text-[#00b9b3] transition-colors"><HelpCircle className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">How to use</span></button>
-          <button type="button" aria-label="Reset spoilboard" title="Clear local draft and start from scratch" data-testid="button-reset-draft" onClick={requestReset} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2.5 text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"><RotateCcw className="h-3.5 w-3.5" /><span className="hidden sm:inline">Reset</span></button>
+          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#262c35] px-2.5 text-[12px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden md:inline">Open</span></button>
+          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#00b9b3]/50 px-2.5 text-[12px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden md:inline">Save</span></button>
+          <button type="button" aria-label="How to use" data-testid="button-help" onClick={() => setHelpOpen(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#262c35] px-2.5 text-[12px] text-[#9aa6b2] hover:border-[#00b9b3]/50 hover:text-[#00b9b3] transition-colors"><HelpCircle className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">How to use</span></button>
+          <button type="button" aria-label="Reset spoilboard" title="Clear local draft and start from scratch" data-testid="button-reset-draft" onClick={requestReset} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#262c35] px-2.5 text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"><RotateCcw className="h-3.5 w-3.5" /><span className="hidden sm:inline">Reset</span></button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" data-testid="input-open-project" aria-label="Open spoilboard project file" onChange={e => void open(e.target.files?.[0])} />
         </div>
       </header>
@@ -291,14 +291,14 @@ export default function SpoilboardGenerator() {
             {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} autoSpacing={autoSpacingControls} showStageLink={false} testId="stage-issues" /></div>}
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 bg-[#0e1115] px-4 py-2.5">
-            <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-2.5 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
+            <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-md border border-[#262c35] px-3 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
             {isOptionalStage && (
               <button
                 type="button"
                 data-testid="button-skip-stage"
                 title="Keep the current settings on this stage and move to the next step."
                 onClick={() => go(stage + 1)}
-                className="rounded-[3px] px-2 py-1.5 text-[11px] text-[#9aa6b2] hover:text-[#e8eef3]"
+                className="rounded-md px-2 py-1.5 text-[11px] text-[#9aa6b2] hover:text-[#e8eef3]"
               >
                 Keep settings &amp; continue
               </button>
@@ -306,7 +306,7 @@ export default function SpoilboardGenerator() {
             <span data-testid="status-issue-total" className={`flex-1 text-center font-mono text-[11px] ${geometry.issues.length ? 'text-[#e5534b]' : 'text-[#5fe0db]'}`}>
               {geometry.issues.length ? `${geometry.issues.length} issue${geometry.issues.length === 1 ? '' : 's'}` : unappliedInputs.size ? 'Unapplied input' : <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" />valid</span>}
             </span>
-            <button type="button" data-testid="button-next" disabled={stage === 5} onClick={() => go(stage + 1)} className="inline-flex items-center gap-1 rounded-[3px] bg-[#00b9b3] px-3 py-1.5 text-[12px] font-semibold text-[#06201f] disabled:opacity-30">{stage === 4 ? 'Review' : 'Next'}<ChevronRight className="h-3.5 w-3.5" /></button>
+            <button type="button" data-testid="button-next" disabled={stage === 5} onClick={() => go(stage + 1)} className="inline-flex items-center gap-1 rounded-md bg-[#00b9b3] px-3.5 py-1.5 text-[12px] font-semibold text-[#06201f] disabled:opacity-30">{stage === 4 ? 'Review' : 'Next'}<ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </aside>
         <main className={`${panel === 'preview' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col lg:flex`}>
@@ -317,7 +317,7 @@ export default function SpoilboardGenerator() {
       <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
         <DialogContent
           data-testid="dialog-spoilboard-reset"
-          className="w-[calc(100vw-1.5rem)] max-w-md rounded-[3px] border-[#262c35] bg-[#101317] p-5 text-[#e3e9ee]"
+          className="w-[calc(100vw-1.5rem)] max-w-md rounded-lg border-[#262c35] bg-[#101317] p-5 text-[#e3e9ee]"
         >
           <DialogHeader className="text-left">
             <DialogTitle className="text-[15px] font-semibold text-[#e3e9ee]">Start from scratch?</DialogTitle>
@@ -330,7 +330,7 @@ export default function SpoilboardGenerator() {
               type="button"
               data-testid="button-reset-cancel"
               onClick={() => setResetConfirmOpen(false)}
-              className="inline-flex h-8 items-center rounded-[2px] border border-[#262c35] px-3 text-[12px] text-[#c4ced7] hover:border-[#3b4552]"
+              className="inline-flex h-8 items-center rounded-md border border-[#262c35] px-3 text-[12px] text-[#c4ced7] hover:border-[#3b4552]"
             >
               Cancel
             </button>
@@ -338,7 +338,7 @@ export default function SpoilboardGenerator() {
               type="button"
               data-testid="button-reset-confirm"
               onClick={clearDraft}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] bg-[#00b9b3] px-3.5 text-[12px] font-semibold text-[#04201f] hover:brightness-110"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#00b9b3] px-3.5 text-[12px] font-semibold text-[#04201f] hover:brightness-110"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Start from scratch
             </button>

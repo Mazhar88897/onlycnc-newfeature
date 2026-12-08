@@ -2,7 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import {
   AlertTriangle,
   Box,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Contrast,
   Crop,
   Download,
@@ -127,8 +129,8 @@ function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section data-testid={testId} className="border border-[#262c35] bg-[#0d1216] rounded-[3px]">
-      <header className={cn('flex items-center justify-between gap-2 px-3 min-h-9', (!collapsible || open) && 'border-b border-[#262c35]')}>
+    <section data-testid={testId} className="overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+      <header className={cn('flex items-center justify-between gap-2 bg-muted/20 px-3 min-h-9', (!collapsible || open) && 'border-b border-border/60')}>
         {collapsible ? (
           <button
             type="button"
@@ -138,13 +140,13 @@ function Section({
             className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
           >
             <span className="flex min-w-0 items-center gap-1.5">
-              <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-[#8b98a5] transition-transform', open && 'rotate-90')} />
-              <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</span>
+              <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+              <span className="truncate text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</span>
             </span>
-            {summary && !open && <span className="truncate font-mono text-[10.5px] text-[#7d8b9a]">{summary}</span>}
+            {summary && !open && <span className="truncate font-mono text-[11px] text-muted-foreground">{summary}</span>}
           </button>
         ) : (
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</h2>
+          <h2 className="py-2 text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</h2>
         )}
         {aside}
       </header>
@@ -164,10 +166,25 @@ function NumField({
   useEffect(() => {
     if (!focused.current) setText(String(+value.toFixed(digits)));
   }, [value, digits]);
+
+  const nudge = (direction: -1 | 1) => {
+    const parsed = parseFloat(text);
+    const base = Number.isFinite(parsed) ? parsed : value;
+    let next = base + direction * step;
+    if (min !== undefined) next = Math.max(min, next);
+    if (max !== undefined) next = Math.min(max, next);
+    next = Number(next.toFixed(Math.max(digits, 4)));
+    setText(String(+next.toFixed(digits)));
+    onCommit(next);
+  };
+
+  const canDown = !disabled && (min === undefined || value - step >= min - 1e-10);
+  const canUp = !disabled && (max === undefined || value + step <= max + 1e-10);
+
   return (
-    <label className={cn('block', disabled && 'opacity-40')}>
-      <span className="block text-[11px] text-[#7d8b9a] mb-1">{label}</span>
-      <div className="flex items-center h-8 border border-[#262c35] bg-[#0b1014] rounded-[2px] focus-within:border-[#00b9b3] transition-colors">
+    <div className={cn('block min-w-0', disabled && 'opacity-40')}>
+      <span className="block text-xs font-medium text-[#9aa6b2] mb-1 truncate">{label}</span>
+      <div className="flex h-9 items-center overflow-hidden rounded-md border border-[#262c35] bg-muted/50 transition-colors focus-within:border-[#00b9b3] focus-within:ring-1 focus-within:ring-[#00b9b3]/40">
         <input
           data-testid={testId}
           type="number"
@@ -191,11 +208,37 @@ function NumField({
               onCommit(bounded);
             }
           }}
-          className="w-full min-w-0 bg-transparent px-2 font-mono text-[12.5px] text-[#e3e9ee] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-full min-w-0 bg-transparent px-2.5 font-mono text-[13px] text-[#e3e9ee] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        {suffix && <span className="pr-2 font-mono text-[10.5px] text-[#56636f]">{suffix}</span>}
+        {suffix && <span className="pr-2 font-mono text-[11px] text-[#7d8b9a]">{suffix}</span>}
+        <span className="flex h-full shrink-0 flex-col border-l border-[#262c35]">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Increase ${label}`}
+            title={`Increase ${label}`}
+            data-testid={`button-step-up-${testId}`}
+            disabled={!canUp}
+            onClick={() => nudge(1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Decrease ${label}`}
+            title={`Decrease ${label}`}
+            data-testid={`button-step-down-${testId}`}
+            disabled={!canDown}
+            onClick={() => nudge(-1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center border-t border-[#262c35]/70 text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </span>
       </div>
-    </label>
+    </div>
   );
 }
 
@@ -240,9 +283,9 @@ function Toggle({ checked, onChange, label, testId }: { checked: boolean; onChan
       onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between gap-3 text-left group"
     >
-      <span className="text-[12px] text-[#c4ced7]">{label}</span>
-      <span className={cn('relative h-[18px] w-8 rounded-[2px] border transition-colors', checked ? 'bg-[#00b9b3]/20 border-[#00b9b3]' : 'bg-[#0b1014] border-[#323a45]')}>
-        <span className={cn('absolute top-[2px] h-3 w-3 rounded-[1px] transition-transform duration-150', checked ? 'translate-x-[15px] bg-[#00b9b3]' : 'translate-x-[2px] bg-[#56636f]')} />
+      <span className="text-xs font-medium text-[#c4ced7]">{label}</span>
+      <span className={cn('relative h-4 w-7 shrink-0 rounded-full border transition-colors', checked ? 'bg-[#00b9b3] border-[#00b9b3]' : 'bg-[#0b1014] border-[#323a45]')}>
+        <span className={cn('absolute top-[2px] h-2.5 w-2.5 rounded-full bg-[#e8eef3] transition-transform duration-150', checked ? 'translate-x-[13px]' : 'translate-x-[2px]')} />
       </span>
     </button>
   );
@@ -252,7 +295,7 @@ function Segmented<const T extends string>({ value, options, onChange, testId, s
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; testId: string; size?: 'sm' | 'md';
 }) {
   return (
-    <div className="flex border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px]">
+    <div className="flex rounded-md border border-[#262c35] bg-muted/30 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -260,9 +303,9 @@ function Segmented<const T extends string>({ value, options, onChange, testId, s
           data-testid={`${testId}-${o.value}`}
           onClick={() => onChange(o.value)}
           className={cn(
-            'flex-1 rounded-[1px] font-medium transition-colors whitespace-nowrap',
-            size === 'sm' ? 'px-2 h-6 text-[11px]' : 'px-2 h-7 text-[11.5px]',
-            value === o.value ? 'bg-[#00b9b3] text-[#04201f]' : 'text-[#8b98a5] hover:text-[#e3e9ee] hover:bg-white/[0.03]',
+            'flex-1 rounded-sm font-medium transition-colors whitespace-nowrap',
+            size === 'sm' ? 'px-2 h-6 text-[11px]' : 'px-2 h-7 text-xs',
+            value === o.value ? 'bg-[#00b9b3] text-[#04201f] shadow-sm' : 'text-[#8b98a5] hover:text-[#e3e9ee] hover:bg-white/[0.03]',
           )}
         >
           {o.label}
@@ -715,7 +758,7 @@ export default function HalftonePage() {
         onClick={recommend}
         disabled={!image || !!invalid || recommending}
         aria-busy={recommendationMode === 'full'}
-        className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-[2px] text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="w-full min-h-9 py-2 px-2 flex items-center justify-center gap-2 border border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] rounded-md text-[12px] font-semibold hover:bg-[#00b9b3]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
       >
         <WandSparkles className="h-3.5 w-3.5 shrink-0" />
         {recommendationMode === 'full' ? 'Analysing image…' : 'Recommended Settings · Full Auto'}
@@ -779,7 +822,7 @@ export default function HalftonePage() {
             data-testid="status-draft-state"
             title={!isSample && image ? 'Settings are saved locally; uploaded photos stay in browser memory and must be re-selected after reload.' : 'Settings are saved locally in this browser.'}
             className={cn(
-              'hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px]',
+              'hidden xl:inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]',
               storageError || (!isSample && image)
                 ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
                 : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]',
@@ -789,11 +832,11 @@ export default function HalftonePage() {
             {storageError ? 'Not autosaved' : !isSample && image ? 'Settings saved · photo local only' : 'Settings saved locally'}
           </span>
           <UnitSegmented testId="toggle-unit" size="sm" value={unit} onChange={setUnit} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }]} />
-          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-md text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
-          <button data-testid="button-reset" onClick={reset} title="Clear saved draft and reset settings" className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors">
+          <button data-testid="button-reset" onClick={reset} title="Clear saved draft and reset settings" className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-md text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors">
             <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reset</span>
           </button>
         </div>
@@ -809,7 +852,7 @@ export default function HalftonePage() {
             aria-pressed={mobilePanel === panel}
             onClick={() => setMobilePanel(panel)}
             className={cn(
-              'flex-1 h-9 rounded-[2px] text-[13px] font-medium transition-colors',
+              'flex-1 h-9 rounded-md text-[13px] font-medium transition-colors',
               mobilePanel === panel ? 'bg-[#00b9b3] text-[#04201f]' : 'bg-[#161c24] text-[#c4ced7] border border-[#262c35]',
             )}
           >
@@ -821,7 +864,7 @@ export default function HalftonePage() {
           data-testid="button-export-mobile"
           disabled={!canExport}
           onClick={exportSvg}
-          className="h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-[2px] bg-[#00b9b3] text-[#04201f] text-[12.5px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed"
+          className="h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md bg-[#00b9b3] text-[#04201f] text-[12.5px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed"
         >
           <Download className="h-3.5 w-3.5" /> SVG
         </button>
@@ -834,7 +877,7 @@ export default function HalftonePage() {
           'md:flex md:w-[350px] shrink-0 min-h-0 flex-1 md:flex-none flex-col overflow-y-auto thin-scroll bg-[#101317] border-r border-[#262c35] p-3 space-y-3',
         )}>
           {draftBanner && (
-            <div data-testid="status-draft-banner" role="status" className="rounded-[3px] border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
+            <div data-testid="status-draft-banner" role="status" className="rounded-lg border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
               <span>{draftBanner}</span>
               <span className="flex shrink-0 gap-2">
                 <button type="button" onClick={reset} className="text-[#5fe0db] underline">Clear</button>
@@ -843,7 +886,7 @@ export default function HalftonePage() {
             </div>
           )}
           {storageError && (
-            <div role="status" className="rounded-[3px] border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
+            <div role="status" className="rounded-lg border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
               {storageError}
             </div>
           )}
@@ -856,9 +899,9 @@ export default function HalftonePage() {
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) loadFile(f); }}
-              className={cn('w-full flex items-center gap-3 p-2.5 border border-dashed rounded-[2px] text-left transition-colors', dragOver ? 'border-[#00b9b3] bg-[#00b9b3]/5' : 'border-[#323a45] hover:border-[#00b9b3]/60')}
+              className={cn('w-full flex items-center gap-3 p-2.5 border border-dashed rounded-md text-left transition-colors', dragOver ? 'border-[#00b9b3] bg-[#00b9b3]/5' : 'border-[#323a45] hover:border-[#00b9b3]/60')}
             >
-              <span className="h-9 w-9 shrink-0 grid place-items-center bg-[#0b1014] border border-[#262c35] rounded-[2px]"><ImageUp className="h-4 w-4 text-[#00b9b3]" /></span>
+              <span className="h-9 w-9 shrink-0 grid place-items-center bg-[#0b1014] border border-[#262c35] rounded-md"><ImageUp className="h-4 w-4 text-[#00b9b3]" /></span>
               <span className="min-w-0">
                 <span className="block text-[12.5px] font-medium text-[#e3e9ee]">{image && !isSample ? 'Change image' : 'Upload image'}</span>
                 <span className="block text-[11px] text-[#8b98a5] truncate font-mono" data-testid="text-image-name">
@@ -875,7 +918,7 @@ export default function HalftonePage() {
                     data-testid="button-crop-image"
                     disabled={recommending}
                     onClick={() => setCropEditorOpen(true)}
-                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-[2px] border border-[#323a45] bg-[#141a21] px-2 py-1.5 text-[11.5px] font-semibold text-[#d6dee5] hover:border-[#00b9b3]/60 hover:text-[#00d2ca] disabled:opacity-40 transition-colors"
+                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-md border border-[#323a45] bg-[#141a21] px-2 py-1.5 text-[11.5px] font-semibold text-[#d6dee5] hover:border-[#00b9b3]/60 hover:text-[#00d2ca] disabled:opacity-40 transition-colors"
                   >
                     <Crop className="h-3.5 w-3.5 shrink-0" />
                     {cropRect ? 'Edit crop' : 'Crop image'}
@@ -885,7 +928,7 @@ export default function HalftonePage() {
                     data-testid="button-remove-background"
                     disabled={recommending}
                     onClick={() => setBackgroundEditorOpen(true)}
-                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-[2px] border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-2 py-1.5 text-[11.5px] font-semibold text-[#00d2ca] hover:bg-[#00b9b3]/20 disabled:opacity-40 transition-colors"
+                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-md border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-2 py-1.5 text-[11.5px] font-semibold text-[#00d2ca] hover:bg-[#00b9b3]/20 disabled:opacity-40 transition-colors"
                   >
                     <WandSparkles className="h-3.5 w-3.5 shrink-0" />
                     {backgroundMask ? 'Edit BG' : 'Remove BG'}
@@ -947,7 +990,7 @@ export default function HalftonePage() {
                 <span className="block text-[11.5px] text-[#9aa6b2] mb-1">V-bit angle</span>
                 <div className="flex gap-1">
                   {ANGLE_PRESETS.map((a) => (
-                    <button key={a} data-testid={`button-angle-${a}`} onClick={() => set('angle', a)} className={cn('flex-1 h-7 font-mono text-[11.5px] border rounded-[2px] transition-colors', settings.angle === a ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f] font-semibold' : 'border-[#262c35] text-[#9aa6b2] hover:text-[#e3e9ee]')}>
+                    <button key={a} data-testid={`button-angle-${a}`} onClick={() => set('angle', a)} className={cn('flex-1 h-7 font-mono text-[11.5px] border rounded-md transition-colors', settings.angle === a ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f] font-semibold' : 'border-[#262c35] text-[#9aa6b2] hover:text-[#e3e9ee]')}>
                       {a}°
                     </button>
                   ))}
@@ -957,7 +1000,7 @@ export default function HalftonePage() {
                 <NumField testId="input-angle" label="Custom angle" value={settings.angle} onCommit={(v) => v > 0 && v < 180 && set('angle', v)} suffix="deg" step={1} min={1} digits={2} />
                 {lenField('Stock thickness (0 = off)', 'stockThickness', 'input-stock')}
               </div>
-              <div className="flex items-center justify-between gap-2 border border-[#262c35] rounded-[2px] bg-[#0b1014] px-2.5 py-1.5 font-mono text-[11.5px] text-[#c4ced7]">
+              <div className="flex items-center justify-between gap-2 border border-[#262c35] rounded-md bg-[#0b1014] px-2.5 py-1.5 font-mono text-[11.5px] text-[#c4ced7]">
                 <span data-testid="text-depth-helper">
                   Max plunge: Ø {fmt(settings.maxDiameter, unit)} → {Number.isFinite(maxDepthPreview) ? fmt(maxDepthPreview, unit) : '—'} {unit}
                 </span>
@@ -967,7 +1010,7 @@ export default function HalftonePage() {
                       <Info className="h-3.5 w-3.5" />
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={6} className="z-[70] w-64 rounded-[3px] border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] text-[#c4ced7] shadow-xl">
+                  <PopoverContent align="end" sideOffset={6} className="z-[70] w-64 rounded-lg border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] text-[#c4ced7] shadow-xl">
                     <p className="font-semibold text-[#5fe0db]">V-bit depth formula</p>
                     <p className="mt-1 font-mono text-[11px]">depth = (Ø / 2) / tan(angle / 2)</p>
                     <p className="mt-1 text-[#9aa6b2]">Verify actual cut depth against your stock thickness in CAM before cutting.</p>
@@ -981,7 +1024,7 @@ export default function HalftonePage() {
           </Section>
 
           {/* 3. Recommended Settings */}
-          <div className="border border-[#00b9b3]/35 bg-[#0d151a] rounded-[3px] p-3">
+          <div className="border border-[#00b9b3]/35 bg-[#0d151a] rounded-lg p-3">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5fe0db]">3. Automatic setup</div>
             {recommendationControl}
           </div>
@@ -1080,7 +1123,7 @@ export default function HalftonePage() {
               </p>
               {settings.gap === 0 && <p role="status" className="text-[11px] text-[#f0b04a]">0% leaves no guaranteed material bridge; adjacent holes may touch.</p>}
             </div>
-            <div data-testid="text-effective-max-diameter" className={cn('text-[11px] leading-relaxed border border-[#262c35] rounded-[2px] px-2 py-1.5', spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'text-[#f0b04a]' : 'text-[#8b98a5]')}>
+            <div data-testid="text-effective-max-diameter" className={cn('text-[11px] leading-relaxed border border-[#262c35] rounded-md px-2 py-1.5', spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'text-[#f0b04a]' : 'text-[#8b98a5]')}>
               {spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'Spacing limits maximum hole Ø to ' : 'Maximum hole Ø allowed by spacing: '}
               <span className="font-mono">{toU(spacingMaxDiameter, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>.
             </div>
@@ -1098,7 +1141,7 @@ export default function HalftonePage() {
             data-testid="button-export"
             disabled={!canExport}
             onClick={exportSvg}
-            className="md:hidden w-full h-10 flex items-center justify-center gap-2 bg-[#00b9b3] text-[#04201f] font-semibold text-[13px] rounded-[2px] disabled:opacity-35 disabled:cursor-not-allowed"
+            className="md:hidden w-full h-10 flex items-center justify-center gap-2 bg-[#00b9b3] text-[#04201f] font-semibold text-[13px] rounded-md disabled:opacity-35 disabled:cursor-not-allowed"
           >
             <Download className="h-4 w-4" /> Export SVG ({unit})
           </button>
@@ -1110,14 +1153,14 @@ export default function HalftonePage() {
           'md:flex flex-1 min-w-0 min-h-0 flex-col',
         )}>
           <div className="min-h-11 shrink-0 flex flex-wrap md:flex-nowrap items-center gap-2 px-3 py-1.5 border-b border-[#262c35] bg-[#0d1216] overflow-x-auto thin-scroll">
-            <div className="flex items-center border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px] shrink-0" role="group" aria-label="Preview dimension">
+            <div className="flex items-center border border-[#262c35] rounded-md bg-[#0b1014] p-[2px] shrink-0" role="group" aria-label="Preview dimension">
               <button
                 type="button"
                 data-testid="button-preview-2d"
                 aria-pressed={previewMode === '2d'}
                 onClick={() => setPreviewMode('2d')}
                 className={cn(
-                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-[1px] text-[11px] font-medium transition-colors',
+                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-sm text-[11px] font-medium transition-colors',
                   previewMode === '2d' ? 'bg-[#00b9b3] text-[#04201f] font-semibold' : 'text-[#8b98a5] hover:text-[#e3e9ee]',
                 )}
               >
@@ -1129,7 +1172,7 @@ export default function HalftonePage() {
                 aria-pressed={previewMode === '3d'}
                 onClick={() => setPreviewMode('3d')}
                 className={cn(
-                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-[1px] text-[11px] font-medium transition-colors',
+                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-sm text-[11px] font-medium transition-colors',
                   previewMode === '3d' ? 'bg-[#00b9b3] text-[#04201f] font-semibold' : 'text-[#8b98a5] hover:text-[#e3e9ee]',
                 )}
               >
@@ -1142,10 +1185,10 @@ export default function HalftonePage() {
                 <div className="w-[210px] sm:w-[235px] shrink-0">
                   <ViewSegmented testId="view" size="sm" value={view} onChange={setView} options={[{ value: 'source', label: 'Source' }, { value: 'gray', label: 'Grayscale' }, { value: 'halftone', label: 'Halftone' }]} />
                 </div>
-                <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#9aa6b2]')} title="Invert the image preview only; machining settings and SVG export are unaffected">
+                <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-md text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#9aa6b2]')} title="Invert the image preview only; machining settings and SVG export are unaffected">
                   <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Preview inverted (visual only)' : 'Invert preview only'}
                 </button>
-                <div className="flex items-center border border-[#262c35] rounded-[2px] shrink-0">
+                <div className="flex items-center border border-[#262c35] rounded-md shrink-0">
                   <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
                   <span data-testid="text-zoom" className="w-12 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round(zoom * 100)}%</span>
                   <button data-testid="button-zoom-in" onClick={() => setZoom((z) => Math.min(12, +(z * 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
@@ -1167,14 +1210,14 @@ export default function HalftonePage() {
                       title={opt.description}
                       onClick={() => setFinish(opt.id)}
                       className={cn(
-                        'h-7 px-2 inline-flex items-center gap-1.5 rounded-[2px] border text-[11px] font-medium transition-colors whitespace-nowrap',
+                        'h-7 px-2 inline-flex items-center gap-1.5 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap',
                         active
                           ? 'border-[#00b9b3] bg-[#00b9b3]/15 text-[#e8f7f6]'
                           : 'border-[#262c35] bg-[#0b1014] text-[#9aa6b2] hover:text-[#e3e9ee] hover:border-[#3b4552]',
                       )}
                     >
                       <span
-                        className="relative h-3.5 w-3.5 rounded-[2px] border border-white/25 shrink-0 grid place-items-center"
+                        className="relative h-3.5 w-3.5 rounded-md border border-white/25 shrink-0 grid place-items-center"
                         style={{ backgroundColor: surfaceColor }}
                       >
                         <span
@@ -1198,7 +1241,7 @@ export default function HalftonePage() {
                 data-testid="button-export-desktop"
                 disabled={!canExport}
                 onClick={exportSvg}
-                className="hidden md:flex h-7 px-3 items-center gap-1.5 bg-[#00b9b3] text-[#04201f] font-semibold text-[12px] rounded-[2px] hover:brightness-110 transition disabled:opacity-35 disabled:cursor-not-allowed"
+                className="hidden md:flex h-7 px-3 items-center gap-1.5 bg-[#00b9b3] text-[#04201f] font-semibold text-[12px] rounded-md hover:brightness-110 transition disabled:opacity-35 disabled:cursor-not-allowed"
               >
                 <Download className="h-3.5 w-3.5" /> Export SVG
               </button>
@@ -1218,7 +1261,7 @@ export default function HalftonePage() {
                   aria-label="MDF surface colour"
                   value={mdfSurfaceColor}
                   onChange={(e) => setMdfSurfaceColor(sanitizeHexColor(e.target.value))}
-                  className="h-6 w-7 cursor-pointer rounded-[2px] border border-[#323a45] bg-[#0b1014] p-0.5"
+                  className="h-6 w-7 cursor-pointer rounded-md border border-[#323a45] bg-[#0b1014] p-0.5"
                 />
                 <span className="font-mono text-[11px] text-[#9aa6b2] uppercase">{mdfSurfaceColor}</span>
               </label>
@@ -1232,7 +1275,7 @@ export default function HalftonePage() {
                     aria-label={`Set surface colour to ${swatch.label}`}
                     onClick={() => setMdfSurfaceColor(swatch.hex)}
                     className={cn(
-                      'h-5 w-5 rounded-[2px] border transition-transform hover:scale-110',
+                      'h-5 w-5 rounded-md border transition-transform hover:scale-110',
                       mdfSurfaceColor.toLowerCase() === swatch.hex.toLowerCase()
                         ? 'border-[#00d2ca] ring-1 ring-[#00d2ca]'
                         : 'border-white/25',
@@ -1308,7 +1351,7 @@ export default function HalftonePage() {
                   <div className="mx-auto mb-4 h-14 w-14 grid place-items-center border border-[#262c35] bg-[#101317]"><ImageUp className="h-6 w-6 text-[#00b9b3]" /></div>
                   <p className="text-[13px] text-[#c4ced7]">No image loaded</p>
                   <p className="text-[11.5px] text-[#8b98a5] mt-1">Upload a PNG, JPG or WebP to start drilling dots.</p>
-                  <button data-testid="button-empty-upload" onClick={() => fileRef.current?.click()} className="mt-4 h-8 px-3 bg-[#00b9b3] text-[#04201f] text-[12px] font-semibold rounded-[2px]">Choose image</button>
+                  <button data-testid="button-empty-upload" onClick={() => fileRef.current?.click()} className="mt-4 h-8 px-3 bg-[#00b9b3] text-[#04201f] text-[12px] font-semibold rounded-md">Choose image</button>
                 </div>
               </div>
             )}
@@ -1346,7 +1389,7 @@ export default function HalftonePage() {
                       <Info className="h-3.5 w-3.5" /> More info
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" side="top" sideOffset={8} className="z-[70] w-64 rounded-[3px] border-[#323b46] bg-[#151b22] p-3 text-[11.5px] text-[#c4ced7] shadow-xl space-y-2">
+                  <PopoverContent align="end" side="top" sideOffset={8} className="z-[70] w-64 rounded-lg border-[#323b46] bg-[#151b22] p-3 text-[11.5px] text-[#c4ced7] shadow-xl space-y-2">
                     <div className="flex justify-between">
                       <span className="text-[#8b98a5]">Layout · V-bit</span>
                       <span data-testid="stat-layout" className="font-mono text-[#e3e9ee]">{shown.layout} · {shown.angle}°</span>

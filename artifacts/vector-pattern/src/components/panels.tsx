@@ -68,7 +68,7 @@ export function LayersPanel({ ed }: { ed: EditorApi }) {
       aside={<span className="font-mono text-[10px] text-[#56636f]" data-testid="text-selection-count">{ed.sel.length ? `${ed.sel.length} selected` : `${objs.length} top-level`}</span>}
     >
       {objs.length === 0 ? (
-        <div className="flex items-center gap-3 border border-dashed border-[#262c35] p-3 rounded-[2px]">
+        <div className="flex items-center gap-3 border border-dashed border-[#262c35] p-3 rounded-md">
           <Layers3 className="h-4 w-4 text-[#3c4753]" />
           <p className="text-[11.5px] text-[#7d8b9a]">No layers yet. Shapes you draw stack here, top of the list drawn last.</p>
         </div>
@@ -102,7 +102,7 @@ function LayerRow({ o, depth, ed }: { o: VectorObject; depth: number; ed: Editor
           else ed.setSelection([o.id]);
         }}
         onDoubleClick={() => setEditing(true)}
-        className={cn('group flex items-center h-7 pr-1 gap-1 cursor-pointer rounded-[2px] border-l-2', selected ? 'bg-[#00b9b3]/12 border-[#00b9b3]' : 'border-transparent hover:bg-white/[0.03]')}
+        className={cn('group flex items-center h-7 pr-1 gap-1 cursor-pointer rounded-md border-l-2', selected ? 'bg-[#00b9b3]/12 border-[#00b9b3]' : 'border-transparent hover:bg-white/[0.03]')}
         style={{ paddingLeft: 4 + depth * 14 }}
       >
         {o.children ? (
@@ -124,7 +124,7 @@ function LayerRow({ o, depth, ed }: { o: VectorObject; depth: number; ed: Editor
         ) : (
           <span className={cn('flex-1 min-w-0 truncate text-[12px]', o.visible ? 'text-[#d6dee5]' : 'text-[#56636f] line-through')}>{o.name}</span>
         )}
-        {o.effect && <span className="font-mono text-[9.5px] px-1 border border-[#00b9b3]/40 text-[#00b9b3] rounded-[1px]" title="Live repeat effect">×{o.effect.copies}</span>}
+        {o.effect && <span className="font-mono text-[9.5px] px-1 border border-[#00b9b3]/40 text-[#00b9b3] rounded-sm" title="Live repeat effect">×{o.effect.copies}</span>}
         <span className="hidden sm:inline text-[9.5px] text-[#4b5662] mr-0.5">{kind}</span>
         <span className="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
           <IconMini testId={`button-layer-up-${o.id}`} label="Move up" onClick={() => ed.actions.reorder(o.id, -1)}><ArrowUp className="h-3 w-3" /></IconMini>
@@ -141,7 +141,7 @@ function LayerRow({ o, depth, ed }: { o: VectorObject; depth: number; ed: Editor
 
 function IconMini({ children, onClick, label, testId }: { children: React.ReactNode; onClick: () => void; label: string; testId: string }) {
   return (
-    <button type="button" aria-label={label} title={label} data-testid={testId} onClick={(e) => { e.stopPropagation(); onClick(); }} className="h-6 w-6 grid place-items-center text-[#7d8b9a] hover:text-[#00d2ca] rounded-[2px]">
+    <button type="button" aria-label={label} title={label} data-testid={testId} onClick={(e) => { e.stopPropagation(); onClick(); }} className="h-6 w-6 grid place-items-center text-[#7d8b9a] hover:text-[#00d2ca] rounded-md">
       {children}
     </button>
   );
@@ -187,7 +187,7 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
         {len('W', b.width, setW, 'input-obj-w', { min: 0.001 })}
         <div className="flex items-end gap-1">
           <div className="flex-1 min-w-0">{len('H', b.height, setH, 'input-obj-h', { min: 0.001 })}</div>
-          <button type="button" data-testid="button-lock-ratio" aria-label="Lock proportions" onClick={() => setLock(!lock)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-[2px]', lock ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
+          <button type="button" data-testid="button-lock-ratio" aria-label="Lock proportions" onClick={() => setLock(!lock)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-md', lock ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
             {lock ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />}
           </button>
         </div>
@@ -360,7 +360,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
             data-testid="button-fix-repeat-overlap"
             title={`Set copies to ${overlap.safeCopies}`}
             onClick={() => set({ copies: overlap.safeCopies })}
-            className="ml-auto shrink-0 rounded-[2px] border border-[#f0b04a]/50 bg-[#f0b04a]/15 px-2 py-1 text-[10px] font-semibold text-[#f4cd8b] transition-colors hover:bg-[#f0b04a]/25 hover:text-[#fff0cc]"
+            className="ml-auto shrink-0 rounded-md border border-[#f0b04a]/50 bg-[#f0b04a]/15 px-2 py-1 text-[10px] font-semibold text-[#f4cd8b] transition-colors hover:bg-[#f0b04a]/25 hover:text-[#fff0cc]"
           >
             Fix
           </button>
@@ -405,19 +405,19 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
               <NumField label="Scale X" value={e.scaleX} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleX: pct(v) })} testId="input-effect-scale-x" />
               <NumField label="Scale Y" value={e.scaleY} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleY: pct(v) })} testId="input-effect-scale-y" />
             </div>
-            <button type="button" data-testid="button-link-scale" aria-label="Link scale" onClick={() => setLinkScale(!linkScale)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-[2px]', linkScale ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
+            <button type="button" data-testid="button-link-scale" aria-label="Link scale" onClick={() => setLinkScale(!linkScale)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-md', linkScale ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
               {linkScale ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />}
             </button>
           </div>
           <div className="grid grid-cols-[auto_1fr] gap-3 items-start">
             <div>
               <span className="block text-[11px] text-[#9aa6b2] mb-1">Pivot</span>
-              <div className="grid grid-cols-3 gap-[3px] p-[3px] border border-[#262c35] bg-[#0b1014] rounded-[2px] w-[66px]">
+              <div className="grid grid-cols-3 gap-[3px] p-[3px] border border-[#262c35] bg-[#0b1014] rounded-md w-[66px]">
                 {ORIGIN_LABELS.map((l, i) => {
                   const on = !e.customPivot && e.origin === i;
                   return (
                     <button key={i} type="button" title={l} aria-label={`Pivot ${l}`} data-testid={`button-origin-${i}`} onClick={() => set({ origin: i, customPivot: null })}
-                      className={cn('h-[18px] grid place-items-center rounded-[1px]', on ? 'bg-[#00b9b3]' : 'hover:bg-white/[0.06]')}>
+                      className={cn('h-[18px] grid place-items-center rounded-sm', on ? 'bg-[#00b9b3]' : 'hover:bg-white/[0.06]')}>
                       <span className={cn('h-1.5 w-1.5 rounded-full', on ? 'bg-[#04201f]' : 'bg-[#3c4753]')} />
                     </button>
                   );
@@ -458,7 +458,7 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
 function ReflectBtn({ on, onClick, children, testId }: { on: boolean; onClick: () => void; children: React.ReactNode; testId: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} data-testid={testId} onClick={onClick}
-      className={cn('h-8 flex items-center justify-center gap-1.5 border rounded-[2px] text-[11.5px] transition-colors', on ? 'border-[#00b9b3] bg-[#00b9b3]/15 text-[#00d2ca]' : 'border-[#262c35] text-[#8b98a5] hover:text-[#e3e9ee]')}>
+      className={cn('h-8 flex items-center justify-center gap-1.5 border rounded-md text-[11.5px] transition-colors', on ? 'border-[#00b9b3] bg-[#00b9b3]/15 text-[#00d2ca]' : 'border-[#262c35] text-[#8b98a5] hover:text-[#e3e9ee]')}>
       {children}
     </button>
   );

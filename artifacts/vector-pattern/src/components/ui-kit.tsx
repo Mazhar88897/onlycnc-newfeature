@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { ChevronRight, Info } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import onlyCncsLogo from '@/assets/only-cncs-logo.webp';
 
@@ -8,8 +8,8 @@ export function Section({ title, children, aside, testId, collapsible = false }:
   const [open, setOpen] = useState(true);
   const contentId = testId ? `${testId}-content` : undefined;
   return (
-    <section data-testid={testId} className="panel-in border border-[#262c35] bg-[#0d1216] rounded-[3px]">
-      <header className="flex items-center justify-between gap-2 px-3 h-8 border-b border-[#262c35]">
+    <section data-testid={testId} className="panel-in overflow-hidden rounded-lg border border-border/60 bg-[#0d1216]">
+      <header className={cn('flex items-center justify-between gap-2 bg-muted/20 px-3 min-h-9', (!collapsible || open) && 'border-b border-border/60')}>
         {collapsible ? (
           <button
             type="button"
@@ -17,12 +17,12 @@ export function Section({ title, children, aside, testId, collapsible = false }:
             aria-expanded={open}
             aria-controls={contentId}
             onClick={() => setOpen((value) => !value)}
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
+            className="flex min-w-0 flex-1 items-center gap-1.5 py-2 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
           >
-            <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform', open && 'rotate-90')} />
-            <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</span>
+            <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+            <span className="truncate text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</span>
           </button>
-        ) : <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</h2>}
+        ) : <h2 className="py-2 text-xs font-semibold uppercase tracking-wider text-foreground/85">{title}</h2>}
         {aside}
       </header>
       {(!collapsible || open) && <div id={contentId} className="p-3 space-y-3">{children}</div>}
@@ -58,10 +58,24 @@ export function NumField({
     setText(fmtN(v, digits));
     if (Math.abs(v - value) > 1e-9) onCommit(v);
   };
+  const nudge = (direction: -1 | 1) => {
+    const base = Number.isFinite(parseFloat(text)) ? parseFloat(text) : value;
+    let next = base + direction * step;
+    if (integer) next = Math.round(next);
+    if (min !== undefined) next = Math.max(min, next);
+    if (max !== undefined) next = Math.min(max, next);
+    next = Number(next.toFixed(Math.max(digits, 4)));
+    dirty.current = false;
+    setBad(false);
+    setText(fmtN(next, digits));
+    if (Math.abs(next - value) > 1e-9) onCommit(next);
+  };
+  const canDown = !disabled && (min === undefined || value - step >= min - 1e-10);
+  const canUp = !disabled && (max === undefined || value + step <= max + 1e-10);
   return (
-    <label className={cn('block min-w-0', disabled && 'opacity-40')}>
-      <span className="block text-[11.5px] text-[#9aa6b2] mb-1 truncate">{label}</span>
-      <div className={cn('flex items-center h-8 border bg-[#0b1014] rounded-[2px] transition-colors', bad ? 'border-[#f0b04a]' : 'border-[#262c35] focus-within:border-[#00b9b3]')}>
+    <div className={cn('block min-w-0', disabled && 'opacity-40')}>
+      <span className="block text-xs font-medium text-[#9aa6b2] mb-1 truncate">{label}</span>
+      <div className={cn('flex h-9 items-center overflow-hidden rounded-md border bg-muted/50 transition-colors', bad ? 'border-[#f0b04a]' : 'border-[#262c35] focus-within:border-[#00b9b3] focus-within:ring-1 focus-within:ring-[#00b9b3]/40')}>
         <input
           data-testid={testId}
           type="number"
@@ -83,11 +97,37 @@ export function NumField({
             if (e.key === 'Enter') e.currentTarget.blur();
             if (e.key === 'Escape') { dirty.current = false; setText(fmtN(value, digits)); setBad(false); focused.current = false; e.currentTarget.blur(); }
           }}
-          className="w-full min-w-0 bg-transparent px-2 font-mono text-[12.5px] text-[#e3e9ee] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-full min-w-0 bg-transparent px-2.5 font-mono text-[13px] text-[#e3e9ee] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        {suffix && <span className="pr-2 font-mono text-[10.5px] text-[#56636f]">{suffix}</span>}
+        {suffix && <span className="pr-2 font-mono text-[11px] text-[#7d8b9a]">{suffix}</span>}
+        <span className="flex h-full shrink-0 flex-col border-l border-[#262c35]">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Increase ${label}`}
+            title={`Increase ${label}`}
+            data-testid={`button-step-up-${testId}`}
+            disabled={!canUp}
+            onClick={() => nudge(1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Decrease ${label}`}
+            title={`Decrease ${label}`}
+            data-testid={`button-step-down-${testId}`}
+            disabled={!canDown}
+            onClick={() => nudge(-1)}
+            className="grid h-1/2 w-6 flex-1 place-items-center border-t border-[#262c35]/70 text-[#8a96a3] transition-colors hover:bg-[#00b9b3]/15 hover:text-[#5fe0db] disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </span>
       </div>
-    </label>
+    </div>
   );
 }
 
@@ -136,9 +176,9 @@ export function Toggle({ checked, onChange, label, testId, disabled }: { checked
       onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-40"
     >
-      <span className="text-[12px] text-[#c4ced7]">{label}</span>
-      <span className={cn('relative h-[18px] w-8 shrink-0 rounded-[2px] border transition-colors', checked ? 'bg-[#00b9b3]/20 border-[#00b9b3]' : 'bg-[#0b1014] border-[#323a45]')}>
-        <span className={cn('absolute top-[2px] h-3 w-3 rounded-[1px] transition-transform duration-150', checked ? 'translate-x-[15px] bg-[#00b9b3]' : 'translate-x-[2px] bg-[#56636f]')} />
+      <span className="text-xs font-medium text-[#c4ced7]">{label}</span>
+      <span className={cn('relative h-4 w-7 shrink-0 rounded-full border transition-colors', checked ? 'bg-[#00b9b3] border-[#00b9b3]' : 'bg-[#0b1014] border-[#323a45]')}>
+        <span className={cn('absolute top-[2px] h-2.5 w-2.5 rounded-full bg-[#e8eef3] transition-transform duration-150', checked ? 'translate-x-[13px]' : 'translate-x-[2px]')} />
       </span>
     </button>
   );
@@ -148,7 +188,7 @@ export function Segmented<const T extends string>({ value, options, onChange, te
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; testId: string; size?: 'sm' | 'md';
 }) {
   return (
-    <div className="flex border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px]">
+    <div className="flex rounded-md border border-[#262c35] bg-muted/30 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -156,9 +196,9 @@ export function Segmented<const T extends string>({ value, options, onChange, te
           data-testid={`${testId}-${o.value}`}
           onClick={() => onChange(o.value)}
           className={cn(
-            'flex-1 rounded-[1px] font-medium transition-colors whitespace-nowrap',
-            size === 'sm' ? 'px-2 h-6 text-[11px]' : 'px-2 h-7 text-[11.5px]',
-            value === o.value ? 'bg-[#00b9b3] text-[#04201f]' : 'text-[#8b98a5] hover:text-[#e3e9ee] hover:bg-white/[0.03]',
+            'flex-1 rounded-sm font-medium transition-colors whitespace-nowrap',
+            size === 'sm' ? 'px-2 h-6 text-[11px]' : 'px-2 h-7 text-xs',
+            value === o.value ? 'bg-[#00b9b3] text-[#04201f] shadow-sm' : 'text-[#8b98a5] hover:text-[#e3e9ee] hover:bg-white/[0.03]',
           )}
         >
           {o.label}
@@ -179,7 +219,7 @@ export function Btn({ children, onClick, disabled, testId, tone = 'ghost', class
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'min-h-8 px-2.5 flex items-center justify-center gap-1.5 rounded-[2px] border text-[12px] font-medium transition-colors disabled:opacity-35 disabled:cursor-not-allowed',
+        'min-h-8 px-2.5 flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors disabled:opacity-35 disabled:cursor-not-allowed',
         tone === 'ghost' && 'border-[#262c35] text-[#c4ced7] hover:border-[#00b9b3]/50 hover:text-[#e3e9ee]',
         tone === 'teal' && 'border-[#00b9b3]/60 bg-[#00b9b3]/10 text-[#00d2ca] hover:bg-[#00b9b3]/20 font-semibold',
         tone === 'solid' && 'border-[#00b9b3] bg-[#00b9b3] text-[#04201f] hover:bg-[#13cbc4] font-semibold',
