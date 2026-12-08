@@ -29,6 +29,7 @@ test('exposes all four requested machined finishes', () => {
 });
 
 test('sanitizes custom MDF surface hex colors safely', () => {
+  assert.equal(DEFAULT_MDF_SURFACE_COLOR, '#ffffff');
   assert.equal(sanitizeHexColor('#AbC123'), '#abc123');
   assert.equal(sanitizeHexColor('  #123456  '), '#123456');
   assert.equal(sanitizeHexColor('not-a-color'), DEFAULT_MDF_SURFACE_COLOR);

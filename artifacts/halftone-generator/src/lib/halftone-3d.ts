@@ -12,17 +12,17 @@ export interface HalftoneFinishOption {
   holePreview: string;
 }
 
-export const DEFAULT_MDF_SURFACE_COLOR = '#1f3652';
+export const DEFAULT_MDF_SURFACE_COLOR = '#ffffff';
 export const MDF_CORE_HEX = '#9f825e';
 export const MDF_CORE_SHADOW_HEX = '#6b5336';
 
 export const MDF_SURFACE_SWATCHES: { label: string; hex: string }[] = [
+  { label: 'White', hex: '#ffffff' },
   { label: 'Matte Black', hex: '#1c2026' },
   { label: 'Deep Navy', hex: '#1f3652' },
   { label: 'Forest Green', hex: '#234738' },
   { label: 'Workshop Teal', hex: '#165252' },
   { label: 'Terracotta', hex: '#9a4934' },
-  { label: 'Warm Cream', hex: '#e7e0d2' },
 ];
 
 export const HALFTONE_FINISHES: HalftoneFinishOption[] = [

@@ -66,7 +66,6 @@ interface HalftoneDraft {
   unit: Unit;
   lock: boolean;
   view: View;
-  previewMode?: PreviewMode;
   finish?: HalftoneFinishId;
   mdfSurfaceColor?: string;
   previewInverted: boolean;
@@ -91,7 +90,6 @@ function readHalftoneDraft(): { draft: HalftoneDraft | null; error: string | nul
         unit,
         lock: typeof parsed.lock === 'boolean' ? parsed.lock : true,
         view,
-        previewMode: parsed.previewMode === '3d' ? '3d' : '2d',
         finish: isHalftoneFinishId(parsed.finish) ? parsed.finish : 'white-black',
         mdfSurfaceColor: sanitizeHexColor(parsed.mdfSurfaceColor),
         previewInverted: Boolean(parsed.previewInverted),
@@ -465,7 +463,6 @@ export default function HalftonePage() {
       setUnit(draft.unit);
       setLock(draft.lock);
       setView(draft.view);
-      if (draft.previewMode) setPreviewMode(draft.previewMode);
       if (draft.finish) setFinish(draft.finish);
       if (draft.mdfSurfaceColor) setMdfSurfaceColor(draft.mdfSurfaceColor);
       setPreviewInverted(draft.previewInverted);
@@ -493,7 +490,6 @@ export default function HalftonePage() {
         unit,
         lock,
         view,
-        previewMode,
         finish,
         mdfSurfaceColor,
         previewInverted,
@@ -504,7 +500,7 @@ export default function HalftonePage() {
     } catch {
       setStorageError('Browser storage is full or blocked, so settings could not be autosaved.');
     }
-  }, [draftReady, settings, unit, lock, view, previewMode, finish, mdfSurfaceColor, previewInverted, isSample, imageName, invalid]);
+  }, [draftReady, settings, unit, lock, view, finish, mdfSurfaceColor, previewInverted, isSample, imageName, invalid]);
 
   useEffect(() => {
     if (isSample || !image) return;
@@ -676,6 +672,9 @@ export default function HalftonePage() {
     setUnit('mm');
     setLock(true);
     setZoom(1);
+    setPreviewMode('2d');
+    setFinish('white-black');
+    setMdfSurfaceColor(DEFAULT_MDF_SURFACE_COLOR);
     setSettings({ ...DEFAULT_SETTINGS, height: image ? +(DEFAULT_SETTINGS.width / (image.width / image.height)).toFixed(3) : DEFAULT_SETTINGS.height });
     try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   };
