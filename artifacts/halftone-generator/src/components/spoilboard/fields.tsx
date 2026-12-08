@@ -69,7 +69,7 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
   const canDown = !disabled && Number.isFinite(Number(text)) && (lowerBound === undefined || Number(text) - step >= lowerBound - 1e-10);
   const canUp = !disabled && (maxD === undefined || Number(text) < maxD - 1e-10);
   return (
-    <div className="min-w-0">
+    <div className="flex h-full min-w-0 flex-col">
       <div className="mb-1 flex items-center justify-between gap-1">
         <label htmlFor={id} className="block text-xs font-medium text-[#9aa6b2]">{label}</label>
         {limits && (
@@ -91,7 +91,7 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
           </Popover>
         )}
       </div>
-      <div className={`flex h-9 items-center overflow-hidden rounded-md border bg-muted/50 transition-colors ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3] focus-within:ring-1 focus-within:ring-[#00b9b3]/40'}`}>
+      <div className={`mt-auto flex h-9 items-center overflow-hidden rounded-md border bg-muted/50 transition-colors ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3] focus-within:ring-1 focus-within:ring-[#00b9b3]/40'}`}>
         <input
           id={id} data-testid={testId} type="number" step={step}
           min={positive ? Math.max(step, minD ?? step) : minD}

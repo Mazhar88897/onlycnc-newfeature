@@ -177,8 +177,8 @@ export function GridStage({ c, update }: StageProps) {
             <g fill="#a9b4bf" fontSize="8" fontFamily="monospace"><text x="10" y="62">X = 3 vertical lines</text><text x="140" y="62">Y = 2 horizontal</text></g>
           </svg>
           <div className="grid grid-cols-2 gap-2.5">
-            <NumField label="Vertical lines (divide X)" kind="count" min={0} max={50} testId="input-grid-nx" value={g.nx} onChange={n => update(x => { x.grid.nx = n; })} />
-            <NumField label="Horizontal lines (divide Y)" kind="count" min={0} max={50} testId="input-grid-ny" value={g.ny} onChange={n => update(x => { x.grid.ny = n; })} />
+            <NumField label="Vertical lines (X)" kind="count" min={0} max={50} testId="input-grid-nx" value={g.nx} onChange={n => update(x => { x.grid.nx = n; })} />
+            <NumField label="Horizontal lines (Y)" kind="count" min={0} max={50} testId="input-grid-ny" value={g.ny} onChange={n => update(x => { x.grid.ny = n; })} />
           </div>
           <p className="text-[10.5px] text-[#5f6c78]">Counts are internal lines only; region edges are never counted. With a border, the lines are spaced inside its inset.</p>
         </Section>
