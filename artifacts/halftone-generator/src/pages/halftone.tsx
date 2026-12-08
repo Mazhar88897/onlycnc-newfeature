@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Box,
   ChevronRight,
   Contrast,
   Crop,
@@ -14,6 +15,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Square,
   WandSparkles,
 } from 'lucide-react';
 import {
@@ -39,9 +41,20 @@ import { cropImageBitmap, type CropRect } from '@/lib/image-crop';
 import { HalftoneGuideDialog } from '@/components/halftone-guide-dialog';
 import { BrandWordmark, ToolSwitcher } from '@/components/tool-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  DEFAULT_MDF_SURFACE_COLOR,
+  HALFTONE_FINISHES,
+  MDF_SURFACE_SWATCHES,
+  isHalftoneFinishId,
+  sanitizeHexColor,
+  type HalftoneFinishId,
+} from '@/lib/halftone-3d';
+
+const HalftonePreview3D = lazy(() => import('@/components/halftone-preview-3d'));
 
 type Unit = 'mm' | 'in';
 type View = 'source' | 'gray' | 'halftone';
+type PreviewMode = '2d' | '3d';
 
 const DRAFT_KEY = 'only-cncs:halftone-draft:v1';
 const ANGLE_PRESETS = [30, 45, 60, 90, 120];
@@ -53,6 +66,9 @@ interface HalftoneDraft {
   unit: Unit;
   lock: boolean;
   view: View;
+  previewMode?: PreviewMode;
+  finish?: HalftoneFinishId;
+  mdfSurfaceColor?: string;
   previewInverted: boolean;
   lastPhotoName?: string;
 }
@@ -74,6 +90,9 @@ function readHalftoneDraft(): { draft: HalftoneDraft | null; error: string | nul
         unit,
         lock: typeof parsed.lock === 'boolean' ? parsed.lock : true,
         view,
+        previewMode: parsed.previewMode === '3d' ? '3d' : '2d',
+        finish: isHalftoneFinishId(parsed.finish) ? parsed.finish : 'white-black',
+        mdfSurfaceColor: sanitizeHexColor(parsed.mdfSurfaceColor),
         previewInverted: Boolean(parsed.previewInverted),
         lastPhotoName: typeof parsed.lastPhotoName === 'string' ? parsed.lastPhotoName : undefined,
       },
@@ -321,6 +340,9 @@ export default function HalftonePage() {
   const [computeError, setComputeError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [view, setView] = useState<View>('halftone');
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('2d');
+  const [finish, setFinish] = useState<HalftoneFinishId>('white-black');
+  const [mdfSurfaceColor, setMdfSurfaceColor] = useState<string>(DEFAULT_MDF_SURFACE_COLOR);
   const [previewInverted, setPreviewInverted] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -442,6 +464,9 @@ export default function HalftonePage() {
       setUnit(draft.unit);
       setLock(draft.lock);
       setView(draft.view);
+      if (draft.previewMode) setPreviewMode(draft.previewMode);
+      if (draft.finish) setFinish(draft.finish);
+      if (draft.mdfSurfaceColor) setMdfSurfaceColor(draft.mdfSurfaceColor);
       setPreviewInverted(draft.previewInverted);
       const isModified =
         draft.unit !== 'mm' ||
@@ -467,6 +492,9 @@ export default function HalftonePage() {
         unit,
         lock,
         view,
+        previewMode,
+        finish,
+        mdfSurfaceColor,
         previewInverted,
         lastPhotoName: !isSample && imageName ? imageName : undefined,
       };
@@ -475,7 +503,7 @@ export default function HalftonePage() {
     } catch {
       setStorageError('Browser storage is full or blocked, so settings could not be autosaved.');
     }
-  }, [draftReady, settings, unit, lock, view, previewInverted, isSample, imageName, invalid]);
+  }, [draftReady, settings, unit, lock, view, previewMode, finish, mdfSurfaceColor, previewInverted, isSample, imageName, invalid]);
 
   useEffect(() => {
     if (isSample || !image) return;
@@ -524,7 +552,7 @@ export default function HalftonePage() {
     const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [previewMode]);
 
   const shown = computed?.settings ?? settings;
   const docAspect = view === 'halftone' ? shown.width / shown.height : aspect;
@@ -592,7 +620,7 @@ export default function HalftonePage() {
       }
       ctx.fill();
     }
-  }, [computed, view, previewInverted, dispW, dispH, image]);
+  }, [computed, view, previewMode, previewInverted, dispW, dispH, image]);
 
   /* --- actions --- */
   const recommend = async () => {
@@ -1082,18 +1110,85 @@ export default function HalftonePage() {
           'md:flex flex-1 min-w-0 min-h-0 flex-col',
         )}>
           <div className="min-h-11 shrink-0 flex flex-wrap md:flex-nowrap items-center gap-2 px-3 py-1.5 border-b border-[#262c35] bg-[#0d1216] overflow-x-auto thin-scroll">
-            <div className="w-[220px] sm:w-[250px] shrink-0">
-              <ViewSegmented testId="view" size="sm" value={view} onChange={setView} options={[{ value: 'source', label: 'Source' }, { value: 'gray', label: 'Grayscale' }, { value: 'halftone', label: 'Halftone' }]} />
+            <div className="flex items-center border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px] shrink-0" role="group" aria-label="Preview dimension">
+              <button
+                type="button"
+                data-testid="button-preview-2d"
+                aria-pressed={previewMode === '2d'}
+                onClick={() => setPreviewMode('2d')}
+                className={cn(
+                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-[1px] text-[11px] font-medium transition-colors',
+                  previewMode === '2d' ? 'bg-[#00b9b3] text-[#04201f] font-semibold' : 'text-[#8b98a5] hover:text-[#e3e9ee]',
+                )}
+              >
+                <Square className="h-3 w-3" /> 2D
+              </button>
+              <button
+                type="button"
+                data-testid="button-preview-3d"
+                aria-pressed={previewMode === '3d'}
+                onClick={() => setPreviewMode('3d')}
+                className={cn(
+                  'h-6 px-2.5 inline-flex items-center gap-1 rounded-[1px] text-[11px] font-medium transition-colors',
+                  previewMode === '3d' ? 'bg-[#00b9b3] text-[#04201f] font-semibold' : 'text-[#8b98a5] hover:text-[#e3e9ee]',
+                )}
+              >
+                <Box className="h-3 w-3" /> 3D
+              </button>
             </div>
-            <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#9aa6b2]')} title="Invert the image preview only; machining settings and SVG export are unaffected">
-              <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Preview inverted (visual only)' : 'Invert preview only'}
-            </button>
-            <div className="flex items-center border border-[#262c35] rounded-[2px] shrink-0">
-              <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
-              <span data-testid="text-zoom" className="w-12 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round(zoom * 100)}%</span>
-              <button data-testid="button-zoom-in" onClick={() => setZoom((z) => Math.min(12, +(z * 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
-              <button data-testid="button-zoom-fit" onClick={() => setZoom(1)} className="h-7 px-2 flex items-center gap-1 border-l border-[#262c35] text-[11px] text-[#9aa6b2] hover:text-[#e3e9ee]"><Maximize className="h-3 w-3" /> Fit</button>
-            </div>
+
+            {previewMode === '2d' ? (
+              <>
+                <div className="w-[210px] sm:w-[235px] shrink-0">
+                  <ViewSegmented testId="view" size="sm" value={view} onChange={setView} options={[{ value: 'source', label: 'Source' }, { value: 'gray', label: 'Grayscale' }, { value: 'halftone', label: 'Halftone' }]} />
+                </div>
+                <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#9aa6b2]')} title="Invert the image preview only; machining settings and SVG export are unaffected">
+                  <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Preview inverted (visual only)' : 'Invert preview only'}
+                </button>
+                <div className="flex items-center border border-[#262c35] rounded-[2px] shrink-0">
+                  <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
+                  <span data-testid="text-zoom" className="w-12 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round(zoom * 100)}%</span>
+                  <button data-testid="button-zoom-in" onClick={() => setZoom((z) => Math.min(12, +(z * 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
+                  <button data-testid="button-zoom-fit" onClick={() => setZoom(1)} className="h-7 px-2 flex items-center gap-1 border-l border-[#262c35] text-[11px] text-[#9aa6b2] hover:text-[#e3e9ee]"><Maximize className="h-3 w-3" /> Fit</button>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-1.5 shrink-0" role="group" aria-label="Material finish">
+                <span className="text-[10.5px] uppercase tracking-[0.1em] text-[#8b98a5] hidden lg:inline mr-0.5">Finish</span>
+                {HALFTONE_FINISHES.map((opt) => {
+                  const surfaceColor = opt.id === 'mdf-custom' ? mdfSurfaceColor : opt.surfacePreview;
+                  const active = finish === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`button-finish-${opt.id}`}
+                      aria-pressed={active}
+                      title={opt.description}
+                      onClick={() => setFinish(opt.id)}
+                      className={cn(
+                        'h-7 px-2 inline-flex items-center gap-1.5 rounded-[2px] border text-[11px] font-medium transition-colors whitespace-nowrap',
+                        active
+                          ? 'border-[#00b9b3] bg-[#00b9b3]/15 text-[#e8f7f6]'
+                          : 'border-[#262c35] bg-[#0b1014] text-[#9aa6b2] hover:text-[#e3e9ee] hover:border-[#3b4552]',
+                      )}
+                    >
+                      <span
+                        className="relative h-3.5 w-3.5 rounded-[2px] border border-white/25 shrink-0 grid place-items-center"
+                        style={{ backgroundColor: surfaceColor }}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: opt.holePreview }}
+                        />
+                      </span>
+                      <span>{opt.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="ml-auto flex items-center gap-3 shrink-0">
               <span data-testid="status-compute" className="flex items-center gap-1.5 text-[11px]">
                 <span className={cn('h-1.5 w-1.5 rounded-full', status.tone === 'ok' && 'bg-[#00b9b3]', status.tone === 'busy' && 'bg-[#f0b04a] animate-pulse', status.tone === 'err' && 'bg-[#ef6a5e]', status.tone === 'idle' && 'bg-[#56636f]')} />
@@ -1110,6 +1205,78 @@ export default function HalftonePage() {
             </div>
           </div>
 
+          {previewMode === '3d' && finish === 'mdf-custom' && (
+            <div
+              data-testid="bar-mdf-color"
+              className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-1.5 border-b border-[#262c35] bg-[#0c1116] text-[11px]"
+            >
+              <label className="inline-flex items-center gap-2 text-[#c4ced7] cursor-pointer">
+                <span className="text-[#8b98a5] uppercase tracking-[0.08em] text-[10.5px]">MDF surface colour</span>
+                <input
+                  type="color"
+                  data-testid="input-mdf-color"
+                  aria-label="MDF surface colour"
+                  value={mdfSurfaceColor}
+                  onChange={(e) => setMdfSurfaceColor(sanitizeHexColor(e.target.value))}
+                  className="h-6 w-7 cursor-pointer rounded-[2px] border border-[#323a45] bg-[#0b1014] p-0.5"
+                />
+                <span className="font-mono text-[11px] text-[#9aa6b2] uppercase">{mdfSurfaceColor}</span>
+              </label>
+              <div className="flex items-center gap-1.5" role="group" aria-label="Surface colour presets">
+                {MDF_SURFACE_SWATCHES.map((swatch) => (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    data-testid={`button-mdf-swatch-${swatch.hex.slice(1)}`}
+                    title={swatch.label}
+                    aria-label={`Set surface colour to ${swatch.label}`}
+                    onClick={() => setMdfSurfaceColor(swatch.hex)}
+                    className={cn(
+                      'h-5 w-5 rounded-[2px] border transition-transform hover:scale-110',
+                      mdfSurfaceColor.toLowerCase() === swatch.hex.toLowerCase()
+                        ? 'border-[#00d2ca] ring-1 ring-[#00d2ca]'
+                        : 'border-white/25',
+                    )}
+                    style={{ backgroundColor: swatch.hex }}
+                  />
+                ))}
+              </div>
+              <span className="ml-auto text-[10.5px] text-[#8b98a5]">
+                Holes &amp; board edges reveal raw MDF underneath
+              </span>
+            </div>
+          )}
+
+          {previewMode === '3d' ? (
+            <div className="relative flex-1 min-h-0 overflow-hidden bg-[#0b1015]">
+              {image && computed ? (
+                <Suspense
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center text-[12px] text-[#8b98a5]">
+                      Loading 3D machined preview…
+                    </div>
+                  }
+                >
+                  <HalftonePreview3D
+                    settings={computed.settings}
+                    result={computed.result}
+                    finish={finish}
+                    mdfSurfaceColor={mdfSurfaceColor}
+                    stale={stale}
+                  />
+                </Suspense>
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-[12px] text-[#8b98a5]">
+                  {image ? 'Calculating machined pattern…' : 'Upload an image to preview in 3D.'}
+                </div>
+              )}
+              {isSample && image && (
+                <div className="pointer-events-none absolute bottom-3 left-3 inline-block text-[10px] uppercase tracking-[0.14em] px-2 py-1 bg-[#101317]/90 border border-[#262c35] text-[#f0b04a]" data-testid="label-sample">
+                  Built-in procedural sample — upload your own photo
+                </div>
+              )}
+            </div>
+          ) : (
           <div ref={workspaceRef} className="relative flex-1 min-h-0 overflow-auto thin-scroll workspace-grid light">
             {image ? (
               <div className="min-w-full min-h-full grid place-items-center" style={{ padding: pad }}>
@@ -1151,6 +1318,7 @@ export default function HalftonePage() {
               </div>
             )}
           </div>
+          )}
 
           {/* Readout */}
           <div className="shrink-0 border-t border-[#262c35] bg-[#101317]">
