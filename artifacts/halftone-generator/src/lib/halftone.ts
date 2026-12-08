@@ -13,7 +13,6 @@ export interface Settings {
   layout: 'grid' | 'hex' | 'jitter';
   jitter: number;
   border: boolean;
-  borderThickness: number;
   borderGap: number;
   cornerRadius: number;
   angle: number;
@@ -46,7 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brightness: 0, contrast: 0, gamma: 1, blur: 0,
   invert: false, maxDiameter: 3.2,
   pitch: 4, gap: 0.6, layout: 'hex', jitter: 0.25,
-  border: false, borderThickness: 2, borderGap: 5,
+  border: false, borderGap: 5,
   cornerRadius: 0, angle: 90, stockThickness: 0,
 };
 
@@ -69,9 +68,8 @@ function validate(s: Settings): string | undefined {
   if (s.angle <= 0 || s.angle >= 180) return 'V-bit angle must be between 0° and 180°.';
   if (s.gamma <= 0 || s.gamma > 10 || s.blur < 0 || s.blur > 30) return 'Gamma must be greater than zero and smoothing between 0 and 30.';
   if (s.jitter < 0 || s.jitter > 1) return 'Jitter amount must be between zero and one.';
-  if (s.stockThickness < 0 || s.borderThickness < 0 || s.borderGap < 0 || s.cornerRadius < 0) return 'Stock thickness and border values cannot be negative.';
-  if (s.border && s.borderThickness <= 0) return 'Border thickness must be greater than zero.';
-  if (s.border && 2 * (s.borderThickness + s.borderGap) >= Math.min(s.width, s.height)) return 'The border and margin leave no space for holes.';
+  if (s.stockThickness < 0 || s.borderGap < 0 || s.cornerRadius < 0) return 'Stock thickness and border values cannot be negative.';
+  if (s.border && 2 * s.borderGap >= Math.min(s.width, s.height)) return 'The border gap leaves no space for holes.';
   if (!['grid', 'hex', 'jitter'].includes(s.layout)) return 'Choose a valid pattern layout.';
   return undefined;
 }
@@ -172,7 +170,7 @@ export function generatePattern(image: ImageData, s: Settings): PatternResult {
   const error = validate(s);
   if (error) return { ...result, error };
   if (image.width < 1 || image.height < 1) return { ...result, error: 'Upload an image before generating a pattern.' };
-  const inset = s.border ? s.borderThickness + s.borderGap : 0;
+  const inset = s.border ? s.borderGap : 0;
   const fieldWidth = s.width - inset * 2, fieldHeight = s.height - inset * 2;
   const rowStep = s.layout === 'grid' ? s.pitch : s.pitch * Math.sqrt(3) / 2;
   const cols = Math.max(1, Math.ceil(fieldWidth / s.pitch));
@@ -245,18 +243,16 @@ export function createSvg(result: PatternResult, s: Settings, unit: 'mm' | 'in')
   const factor = unit === 'in' ? 1 / 25.4 : 1;
   const f = (value: number) => (value * factor).toFixed(8).replace(/\.?0+$/, '');
   const width = f(s.width), height = f(s.height);
-  const thickness = s.borderThickness;
   const radius = Math.min(s.cornerRadius, Math.min(s.width, s.height) / 2);
-  // Two nested closed rect contours make a physical border band without stroke expansion.
+  // Single closed outer profile contour with optional corner radius.
   const border = s.border ? `
   <g id="border" fill="none" stroke="#000000" stroke-width="${f(0.01)}">
     <rect x="0" y="0" width="${width}" height="${height}" rx="${f(radius)}"/>
-    <rect x="${f(thickness)}" y="${f(thickness)}" width="${f(s.width - 2 * thickness)}" height="${f(s.height - 2 * thickness)}" rx="${f(Math.max(0, radius - thickness))}"/>
   </g>` : '\n  <g id="border"/>';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}${unit}" height="${height}${unit}" viewBox="0 0 ${width} ${height}">
   <title>Only CNCs Halftone — ${result.holes.length} V-bit holes</title>
-  <desc>Geometry units: ${unit}. V-bit angle: ${s.angle} degrees. SVG geometry only; assign and verify toolpaths in CAM. Border uses outer and inner profile contours.</desc>${border}
+  <desc>Geometry units: ${unit}. V-bit angle: ${s.angle} degrees. SVG geometry only; assign and verify toolpaths in CAM. Border uses an outer profile contour.</desc>${border}
   <g id="vbit-holes" fill="#000000" stroke="none">
 ${result.holes.map(h => `    <circle cx="${f(h.x)}" cy="${f(h.y)}" r="${f(h.diameter / 2)}"/>`).join('\n')}
   </g>

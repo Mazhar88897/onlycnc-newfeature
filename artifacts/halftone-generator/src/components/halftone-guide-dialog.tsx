@@ -50,7 +50,7 @@ const steps: { title: string; icon: LucideIcon; paragraphs: string[]; reminder?:
     icon: Ruler,
     paragraphs: [
       'Set output width and height in the chosen mm or inch units. With Ratio locked, changing one dimension keeps the image proportions; unlock it to set both independently.',
-      'Enable Border for an optional outline, then set its thickness, gap and corner radius.',
+      'Enable Border for an optional outline, then set its gap and corner radius.',
     ],
   },
   {

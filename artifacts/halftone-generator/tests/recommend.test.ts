@@ -104,7 +104,7 @@ test('detects high-frequency noise and keeps candidate count bounded', () => {
 
 test('rejects constraints that leave no usable field', () => {
   assert.throws(() => recommendFromImage(image(10, 10, () => 100), {
-    ...DEFAULT_SETTINGS, width: 10, height: 10, border: true, borderThickness: 4, borderGap: 2,
+    ...DEFAULT_SETTINGS, width: 10, height: 10, border: true, borderGap: 6,
   }), /valid output dimensions/);
 });
 
@@ -123,10 +123,10 @@ test('opt-in recommendation chooses diameter independently of the previous hole 
 });
 
 test('automatic diameter preserves output, border, bit, stock and gap percentage', () => {
-  const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, border: true, borderThickness: 2, borderGap: 3, cornerRadius: 6, angle: 60, stockThickness: 6, invert: true };
+  const current = { ...DEFAULT_SETTINGS, width: 254, height: 190.5, border: true, borderGap: 3, cornerRadius: 6, angle: 60, stockThickness: 6, invert: true };
   const before = { ...current };
   const { settings } = recommendFromImage(image(200, 160, x => x * 255 / 199), current, { adjustMaxDiameter: true });
-  for (const key of ['width', 'height', 'border', 'borderThickness', 'borderGap', 'cornerRadius', 'angle', 'stockThickness', 'invert'] as const) {
+  for (const key of ['width', 'height', 'border', 'borderGap', 'cornerRadius', 'angle', 'stockThickness', 'invert'] as const) {
     assert.equal(settings[key], current[key], key);
   }
   assert.ok(Math.abs(gapPercentage(settings) - gapPercentage(current)) < 1e-10);
@@ -204,10 +204,10 @@ test('full-auto retains coverage for small subjects on otherwise white backgroun
 });
 
 test('full-auto preserves physical setup, caps depth and exports nonoverlapping holes', () => {
-  const current = { ...DEFAULT_SETTINGS, width: 64, height: 64, pitch: 4, gap: 3, angle: 60, stockThickness: 0.4, border: true, borderThickness: 2, borderGap: 2, cornerRadius: 3, invert: true };
+  const current = { ...DEFAULT_SETTINGS, width: 64, height: 64, pitch: 4, gap: 3, angle: 60, stockThickness: 0.4, border: true, borderGap: 2, cornerRadius: 3, invert: true };
   const source = image(16, 16, () => 128);
   const { settings } = recommendFromImage(source, current, { adjustMaterialGap: true });
-  for (const key of ['width', 'height', 'angle', 'stockThickness', 'border', 'borderThickness', 'borderGap', 'cornerRadius', 'invert'] as const) {
+  for (const key of ['width', 'height', 'angle', 'stockThickness', 'border', 'borderGap', 'cornerRadius', 'invert'] as const) {
     assert.equal(settings[key], current[key], key);
   }
   assert.ok(settings.maxDiameter <= MAX_HOLE_DIAMETER_MM);
@@ -222,6 +222,18 @@ test('full-auto preserves physical setup, caps depth and exports nonoverlapping 
     }
   }
   assert.match(createSvg(result, settings, 'mm'), /width="64mm"/);
+});
+
+test('border generates cleanly with zero gap and exports a single outer profile rect', () => {
+  const settings = { ...DEFAULT_SETTINGS, width: 100, height: 80, border: true, borderGap: 0, cornerRadius: 8 };
+  const result = generatePattern(image(40, 32, () => 80), settings);
+  assert.equal(result.error, undefined);
+  assert.ok(result.holes.length > 0);
+  const svg = createSvg(result, settings, 'mm');
+  const borderGroup = svg.match(/<g id="border"[\s\S]*?<\/g>/)?.[0] ?? '';
+  const rects = borderGroup.match(/<rect\b/g) ?? [];
+  assert.equal(rects.length, 1);
+  assert.match(borderGroup, /rx="8"/);
 });
 
 test('only full-auto changes the selected material-gap percentage', () => {

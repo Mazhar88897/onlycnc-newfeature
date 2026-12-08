@@ -21,7 +21,7 @@ export function recommendFromImage(
 ): Recommendation {
   const adjustMaterialGap = options.adjustMaterialGap === true;
   const adjustMaxDiameter = adjustMaterialGap || options.adjustMaxDiameter === true;
-  const inset = current.border ? current.borderThickness + current.borderGap : 0;
+  const inset = current.border ? current.borderGap : 0;
   const width = current.width - 2 * inset;
   const height = current.height - 2 * inset;
   if (![width, height, current.maxDiameter, current.gap].every(Number.isFinite) ||

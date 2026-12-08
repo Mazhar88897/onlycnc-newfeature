@@ -80,7 +80,8 @@ function readHalftoneDraft(): { draft: HalftoneDraft | null; error: string | nul
     if (!raw) return { draft: null, error: null };
     const parsed = JSON.parse(raw) as Partial<HalftoneDraft>;
     if (!parsed || typeof parsed !== 'object' || !parsed.settings) return { draft: null, error: null };
-    const merged: Settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+    const { borderThickness: _legacyBorderThickness, ...cleanSettings } = parsed.settings as Settings & { borderThickness?: unknown };
+    const merged: Settings = { ...DEFAULT_SETTINGS, ...cleanSettings };
     if (validate(merged)) return { draft: null, error: null };
     const unit: Unit = parsed.unit === 'in' ? 'in' : 'mm';
     const view: View = parsed.view === 'source' || parsed.view === 'gray' || parsed.view === 'halftone' ? parsed.view : 'halftone';
@@ -113,7 +114,7 @@ function validate(s: Settings): string | null {
   if (!(s.maxDiameter > 0) || s.maxDiameter > MAX_HOLE_DIAMETER_MM) return 'Max hole diameter must be greater than zero and no larger than 25 mm.';
   if (s.gap < 0) return 'Edge gap cannot be negative.';
   if (!(s.angle > 0 && s.angle < 180)) return 'V-bit angle must be between 0 and 180 degrees.';
-  if (s.border && (s.borderThickness < 0 || s.borderGap < 0)) return 'Border values cannot be negative.';
+  if (s.border && (s.borderGap < 0 || s.cornerRadius < 0)) return 'Border values cannot be negative.';
   return null;
 }
 
@@ -599,15 +600,16 @@ export default function HalftonePage() {
       const ink = previewInverted ? '#ffffff' : '#000000';
       ctx.fillStyle = stock;
       ctx.fillRect(0, 0, pw, ph);
-      if (s.border && s.borderThickness > 0) {
-        const t = s.borderThickness * k;
+      if (s.border) {
         const r = Math.min(s.cornerRadius * k, pw / 2, ph / 2);
-        ctx.fillStyle = TEAL;
-        ctx.globalAlpha = 0.85;
+        const lineW = Math.max(1.5, Math.min(3, k * 0.6));
+        const half = lineW / 2;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = lineW;
+        ctx.globalAlpha = 0.9;
         ctx.beginPath();
-        ctx.roundRect(0, 0, pw, ph, r);
-        ctx.roundRect(t, t, pw - 2 * t, ph - 2 * t, Math.max(0, r - t));
-        ctx.fill('evenodd');
+        ctx.roundRect(half, half, pw - lineW, ph - lineW, Math.max(0, r - half));
+        ctx.stroke();
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = ink;
@@ -936,8 +938,7 @@ export default function HalftonePage() {
             </div>
             <Toggle testId="toggle-border" label="Border" checked={settings.border} onChange={(v) => set('border', v)} />
             {settings.border && (
-              <div className="grid grid-cols-3 gap-2">
-                {lenField('Thickness', 'borderThickness', 'input-border-thickness')}
+              <div className="grid grid-cols-2 gap-2">
                 {lenField('Gap', 'borderGap', 'input-border-gap')}
                 {lenField('Radius', 'cornerRadius', 'input-corner-radius')}
               </div>

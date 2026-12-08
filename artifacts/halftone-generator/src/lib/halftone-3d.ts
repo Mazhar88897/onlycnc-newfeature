@@ -225,21 +225,22 @@ export function buildHalftoneTopCanvases(
           ? { rim: '#26201b', mid: '#13100e', tip: '#070605' }
           : { rim: '#b49670', mid: MDF_CORE_HEX, tip: MDF_CORE_SHADOW_HEX };
 
-  // Optional carved border groove
-  if (settings.border && settings.borderThickness > 0) {
-    const t = settings.borderThickness * pxPerMm;
+  // Optional outer border profile line
+  if (settings.border) {
     const r = Math.min(settings.cornerRadius * pxPerMm, width / 2, height / 2);
-    cCtx.fillStyle = holePalette.mid;
+    const strokeW = Math.max(2, pxPerMm * 0.8);
+    const half = strokeW / 2;
+    cCtx.strokeStyle = holePalette.mid;
+    cCtx.lineWidth = strokeW;
     cCtx.beginPath();
-    cCtx.roundRect(0, 0, width, height, r);
-    cCtx.roundRect(t, t, width - 2 * t, height - 2 * t, Math.max(0, r - t));
-    cCtx.fill('evenodd');
+    cCtx.roundRect(half, half, width - strokeW, height - strokeW, Math.max(0, r - half));
+    cCtx.stroke();
 
-    bCtx.fillStyle = '#555555';
+    bCtx.strokeStyle = '#666666';
+    bCtx.lineWidth = strokeW;
     bCtx.beginPath();
-    bCtx.roundRect(0, 0, width, height, r);
-    bCtx.roundRect(t, t, width - 2 * t, height - 2 * t, Math.max(0, r - t));
-    bCtx.fill('evenodd');
+    bCtx.roundRect(half, half, width - strokeW, height - strokeW, Math.max(0, r - half));
+    bCtx.stroke();
   }
 
   const maxDepth = Math.max(0.001, result.maxDepth || plungeDepth(settings.maxDiameter, settings.angle));
