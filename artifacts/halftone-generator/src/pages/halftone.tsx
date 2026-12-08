@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ChevronRight,
   Contrast,
+  Crop,
   Download,
   HelpCircle,
   ImageUp,
@@ -33,6 +34,8 @@ import { MIN_PITCH_MM, PITCH_SLIDER_MAX_MM, MAX_GAP_PERCENT, gapPercentage, with
 import { cn } from '@/lib/utils';
 import { BackgroundRemovalDialog } from '@/components/background-removal-dialog';
 import type { BackgroundMask } from '@/lib/background-mask';
+import { ImageCropDialog } from '@/components/image-crop-dialog';
+import { cropImageBitmap, type CropRect } from '@/lib/image-crop';
 import { HalftoneGuideDialog } from '@/components/halftone-guide-dialog';
 import { BrandWordmark, ToolSwitcher } from '@/components/tool-switcher';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -305,6 +308,10 @@ export default function HalftonePage() {
   const [lock, setLock] = useState(true);
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [originalImage, setOriginalImage] = useState<ImageBitmap | null>(null);
+  const [rawUploadedImage, setRawUploadedImage] = useState<ImageBitmap | null>(null);
+  const [cropRect, setCropRect] = useState<CropRect | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{ bitmap: ImageBitmap; name: string } | null>(null);
+  const [cropEditorOpen, setCropEditorOpen] = useState(false);
   const [backgroundMask, setBackgroundMask] = useState<BackgroundMask | null>(null);
   const [backgroundEditorOpen, setBackgroundEditorOpen] = useState(false);
   const [imageName, setImageName] = useState('');
@@ -347,11 +354,20 @@ export default function HalftonePage() {
   const set = useCallback(<K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v })), []);
 
   /* --- image loading --- */
-  const adoptImage = useCallback((bmp: ImageBitmap, name: string, sample: boolean) => {
+  const adoptImage = useCallback((
+    bmp: ImageBitmap,
+    name: string,
+    sample: boolean,
+    opts?: { rawSource?: ImageBitmap | null; crop?: CropRect | null },
+  ) => {
     setRecommendation(null);
     setRecommendError(null);
     setImage(bmp);
     setOriginalImage(bmp);
+    setRawUploadedImage(sample ? null : (opts?.rawSource ?? bmp));
+    setCropRect(sample ? null : (opts?.crop ?? null));
+    setPendingUpload(null);
+    setCropEditorOpen(false);
     setBackgroundMask(null);
     setBackgroundEditorOpen(false);
     setImageName(name);
@@ -368,11 +384,45 @@ export default function HalftonePage() {
     }
     try {
       const bmp = await createImageBitmap(file);
-      adoptImage(bmp, file.name, false);
+      setLoadError(null);
+      setPendingUpload({ bitmap: bmp, name: file.name });
     } catch {
       setLoadError('Could not decode that image. Try another file.');
     }
-  }, [adoptImage]);
+  }, []);
+
+  const applyPendingCrop = useCallback(async (nextCrop: CropRect | null) => {
+    if (!pendingUpload) return;
+    const { bitmap, name } = pendingUpload;
+    try {
+      const finalBmp = nextCrop ? await cropImageBitmap(bitmap, nextCrop) : bitmap;
+      adoptImage(finalBmp, name, false, { rawSource: bitmap, crop: nextCrop });
+    } catch {
+      setLoadError('Could not crop that image. Using full image instead.');
+      adoptImage(bitmap, name, false, { rawSource: bitmap, crop: null });
+    }
+  }, [pendingUpload, adoptImage]);
+
+  const applyEditedCrop = useCallback(async (nextCrop: CropRect | null) => {
+    if (!rawUploadedImage) return;
+    try {
+      const finalBmp = nextCrop ? await cropImageBitmap(rawUploadedImage, nextCrop) : rawUploadedImage;
+      setImage(finalBmp);
+      setOriginalImage(finalBmp);
+      setCropRect(nextCrop);
+      setBackgroundMask(null);
+      setRecommendation(null);
+      setRecommendError(null);
+      setCropEditorOpen(false);
+      setZoom(1);
+      if (lock) {
+        setSettings((s) => ({ ...s, height: +(s.width / (finalBmp.width / finalBmp.height)).toFixed(3) }));
+      }
+    } catch {
+      setLoadError('Could not apply crop to that image.');
+      setCropEditorOpen(false);
+    }
+  }, [rawUploadedImage, lock]);
 
   const loadSample = useCallback(async () => {
     try {
@@ -788,30 +838,52 @@ export default function HalftonePage() {
               </span>
             </button>
             <input ref={fileRef} data-testid="input-file" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadFile(f); e.target.value = ''; }} />
-            {!isSample && originalImage && (
+            {!isSample && rawUploadedImage && (
               <div className="space-y-2">
-                <button
-                  type="button"
-                  data-testid="button-remove-background"
-                  disabled={recommending}
-                  onClick={() => setBackgroundEditorOpen(true)}
-                  className="w-full min-h-8 flex items-center justify-center gap-2 rounded-[2px] border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-2 py-1.5 text-[11.5px] font-semibold text-[#00d2ca] hover:bg-[#00b9b3]/20 disabled:opacity-40"
-                >
-                  <WandSparkles className="h-3.5 w-3.5" />
-                  {backgroundMask ? 'Edit Background Removal' : 'Remove Background'}
-                </button>
-                {backgroundMask && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="button-crop-image"
+                    disabled={recommending}
+                    onClick={() => setCropEditorOpen(true)}
+                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-[2px] border border-[#323a45] bg-[#141a21] px-2 py-1.5 text-[11.5px] font-semibold text-[#d6dee5] hover:border-[#00b9b3]/60 hover:text-[#00d2ca] disabled:opacity-40 transition-colors"
+                  >
+                    <Crop className="h-3.5 w-3.5 shrink-0" />
+                    {cropRect ? 'Edit crop' : 'Crop image'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-remove-background"
+                    disabled={recommending}
+                    onClick={() => setBackgroundEditorOpen(true)}
+                    className="min-h-8 flex items-center justify-center gap-1.5 rounded-[2px] border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-2 py-1.5 text-[11.5px] font-semibold text-[#00d2ca] hover:bg-[#00b9b3]/20 disabled:opacity-40 transition-colors"
+                  >
+                    <WandSparkles className="h-3.5 w-3.5 shrink-0" />
+                    {backgroundMask ? 'Edit BG' : 'Remove BG'}
+                  </button>
+                </div>
+                {(cropRect || backgroundMask) && (
                   <button
                     type="button"
                     data-testid="button-restore-original-image"
                     onClick={() => {
-                      setImage(originalImage);
+                      setImage(rawUploadedImage);
+                      setOriginalImage(rawUploadedImage);
+                      setCropRect(null);
                       setBackgroundMask(null);
                       setRecommendation(null);
                       setRecommendError(null);
+                      if (lock) {
+                        setSettings((s) => ({
+                          ...s,
+                          height: +(s.width / (rawUploadedImage.width / rawUploadedImage.height)).toFixed(3),
+                        }));
+                      }
                     }}
                     className="text-[11px] text-[#00d2ca] underline underline-offset-2 hover:text-white"
-                  >Restore original image</button>
+                  >
+                    Restore original image
+                  </button>
                 )}
               </div>
             )}
@@ -1125,6 +1197,37 @@ export default function HalftonePage() {
           </div>
         </main>
       </div>
+
+      {pendingUpload && (
+        <ImageCropDialog
+          source={pendingUpload.bitmap}
+          imageName={pendingUpload.name}
+          initialCrop={null}
+          mode="upload"
+          stockWidthMm={settings.width}
+          stockHeightMm={settings.height}
+          unit={unit}
+          aspectLocked={lock}
+          onApply={applyPendingCrop}
+          onCancel={() => applyPendingCrop(null)}
+        />
+      )}
+
+      {cropEditorOpen && rawUploadedImage && !pendingUpload && (
+        <ImageCropDialog
+          source={rawUploadedImage}
+          imageName={imageName}
+          initialCrop={cropRect}
+          mode="edit"
+          stockWidthMm={settings.width}
+          stockHeightMm={settings.height}
+          unit={unit}
+          aspectLocked={lock}
+          hasBackgroundMask={Boolean(backgroundMask)}
+          onApply={applyEditedCrop}
+          onCancel={() => setCropEditorOpen(false)}
+        />
+      )}
 
       {backgroundEditorOpen && originalImage && (
         <BackgroundRemovalDialog
