@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
-import { Download, Play, RotateCcw, AlertTriangle, CircleHelp } from "lucide-react";
+import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense } from "react";
+import { ChevronRight, FileCheck2, Play, RotateCcw, AlertTriangle, HelpCircle } from "lucide-react";
 import type { GcodeParams, GcodeProgram, ToolpathMove } from "@/lib/grid-generator/gcodeEngine";
 import type { DisplayUnit } from "@/lib/grid-generator/units";
 import { estimateToolpathComplexity, generateGcodeProgram, MAX_PREVIEW_SEGMENTS, validateGcodeParams } from "@/lib/grid-generator/gcodeEngine";
@@ -8,11 +8,11 @@ import { GcodeReviewDialog } from "@/components/grid-generator/GcodeReviewDialog
 import { GettingStartedDialog } from "@/components/grid-generator/GettingStartedDialog";
 import { InputField, ToggleGroup } from "@/components/grid-generator/InputField";
 import { SpindleSpeedField } from "@/components/grid-generator/SpindleSpeedField";
-import { ToolSwitcher } from "@/components/tool-switcher";
-import onlyCncsLogo from "@/assets/grid-generator-logo.webp";
+import { BrandWordmark, ToolSwitcher } from "@/components/tool-switcher";
 
 const GridVisualizer3D = lazy(() => import("@/components/grid-generator/GridVisualizer3D").then(module => ({ default: module.GridVisualizer3D })));
 
+const DRAFT_KEY = "only-cncs:grid-generator-draft:v1";
 const MM_TO_IN = 1 / 25.4;
 
 const DEFAULT_PARAMS: GcodeParams = {
@@ -38,16 +38,30 @@ const DEFAULT_PARAMS: GcodeParams = {
 
 interface SectionProps {
   title: string;
+  summary?: string;
+  defaultOpen?: boolean;
+  testId?: string;
   children: React.ReactNode;
 }
 
-function Section({ title, children }: SectionProps) {
+function Section({ title, summary, defaultOpen = true, testId, children }: SectionProps) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border border-border/60 rounded-lg overflow-hidden">
-      <div className="bg-muted/20 px-3 py-2 border-b border-border/60">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">{title}</h3>
-      </div>
-      <div className="p-3 space-y-3">{children}</div>
+    <div data-testid={testId} className="border border-border/60 rounded-lg overflow-hidden">
+      <button
+        type="button"
+        data-testid={testId ? `toggle-${testId}` : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`w-full flex items-center justify-between gap-2 bg-muted/20 px-3 py-2 text-left transition-colors hover:bg-muted/35 ${open ? "border-b border-border/60" : ""}`}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+          <span className="text-xs font-semibold text-foreground/85 uppercase tracking-wider truncate">{title}</span>
+        </span>
+        {summary && !open && <span className="font-mono text-[11px] text-muted-foreground truncate">{summary}</span>}
+      </button>
+      {open && <div className="p-3 space-y-3">{children}</div>}
     </div>
   );
 }
@@ -109,6 +123,35 @@ export default function Generator() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [review, setReview] = useState<{ program: GcodeProgram; params: GcodeParams } | null>(null);
+  const [draftBanner, setDraftBanner] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const draftLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { params?: Partial<GcodeParams>; unit?: Unit; viewMode?: "2d" | "3d" };
+        if (parsed && typeof parsed === "object" && parsed.params) {
+          const merged: GcodeParams = { ...DEFAULT_PARAMS, ...parsed.params };
+          if (!validateGcodeParams(merged)) {
+            setParams(merged);
+            if (parsed.unit === "in" || parsed.unit === "mm") setUnit(parsed.unit);
+            if (parsed.viewMode === "2d" || parsed.viewMode === "3d") setViewMode(parsed.viewMode);
+            if (JSON.stringify(merged) !== JSON.stringify(DEFAULT_PARAMS) || parsed.unit === "in") {
+              setDraftBanner("Restored your saved Grid Generator settings.");
+            }
+          }
+        }
+      }
+    } catch {
+      setStorageError("Browser storage is unavailable, so settings are not autosaved.");
+    }
+    setDraftReady(true);
+  }, []);
 
   const update = useCallback(<K extends keyof GcodeParams>(key: K, value: GcodeParams[K]) => {
     setParams((prev) => ({ ...prev, [key]: value }));
@@ -135,6 +178,16 @@ export default function Generator() {
   }, []);
 
   const validationError = useMemo(() => validateGcodeParams(params), [params]);
+
+  useEffect(() => {
+    if (!draftReady || validationError) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ params, unit, viewMode }));
+      setStorageError(null);
+    } catch {
+      setStorageError("Browser storage is full or blocked, so settings could not be autosaved.");
+    }
+  }, [draftReady, params, unit, viewMode, validationError]);
   const complexity = useMemo(() => estimateToolpathComplexity(params), [params]);
   const previewLimitError = !validationError && complexity.estimatedPreviewSegments > MAX_PREVIEW_SEGMENTS
     ? `Preview exceeds ${MAX_PREVIEW_SEGMENTS.toLocaleString()} segments. Reduce the grid or passes to simulate; G-code generation is still available.`
@@ -194,6 +247,8 @@ export default function Generator() {
     setGenerated(false);
     setToolpathMoves([]);
     setGenerationError(null);
+    setDraftBanner(null);
+    try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   };
 
   const totalDepthMax = params.depthMax * params.passes;
@@ -217,9 +272,53 @@ export default function Generator() {
 
   return (
     <div className="flex flex-col h-dvh bg-background overflow-hidden">
-      <header className="flex min-h-14 shrink-0 items-center gap-4 border-b border-border px-3 sm:px-4 bg-[#101317]">
-        <span className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Only CNCs toolbox</span>
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4 bg-[#101317]">
+        <BrandWordmark />
+        <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
         <ToolSwitcher current="grid" />
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <span
+            data-testid="status-draft-state"
+            className={`hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
+              storageError || validationError
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                : "border-[#262c35] bg-[#0b0e12] text-[#8a96a3]"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${storageError || validationError ? "bg-amber-400" : "bg-[#00b9b3]"}`} />
+            {storageError ? "Not autosaved" : validationError ? "Fix errors to save" : "Draft saved locally"}
+          </span>
+          <button
+            type="button"
+            onClick={handleUnitToggle}
+            title="Display units only — G-code always outputs mm (G21)"
+            data-testid="toggle-unit"
+            className="flex items-center border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px] text-[11px] font-medium"
+          >
+            <span className={`px-2 h-6 grid place-items-center rounded-[1px] transition-colors ${unit === "mm" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>mm</span>
+            <span className={`px-2 h-6 grid place-items-center rounded-[1px] transition-colors ${unit === "in" ? "bg-[#00b9b3] text-[#04201f]" : "text-[#8b98a5] hover:text-[#e3e9ee]"}`}>in</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors"
+            data-testid="button-open-guide"
+            aria-label="How to use"
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline text-[11.5px]">How to use</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            data-testid="button-reset"
+            title="Clear saved draft and reset to defaults"
+            className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+        </div>
       </header>
       <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
       <nav aria-label="Workspace panels" className="flex shrink-0 gap-2 border-b border-border p-2 lg:hidden">
@@ -231,49 +330,39 @@ export default function Generator() {
           </button>
         ))}
       </nav>
-      <div className={`${mobilePanel === "settings" ? "flex" : "hidden"} lg:flex w-full lg:w-[340px] lg:shrink-0 min-h-0 flex-1 lg:flex-none flex-col border-r border-border/60 bg-sidebar overflow-hidden`}>
-        <div className="px-4 py-4 border-b border-border/60">
-          <img src={onlyCncsLogo} alt="Only CNCs" className="h-[52px] w-auto mb-2" />
-          <h1 className="text-base font-bold text-foreground leading-tight">Only CNCs Feed and Speed Grid Generator</h1>
-          <p className="text-xs text-muted-foreground mt-1">GRBL-compatible cutting grid files</p>
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            data-testid="button-open-guide"
-          >
-            <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
-            How to use
-          </button>
+      <div className={`${mobilePanel === "settings" ? "flex" : "hidden"} lg:flex w-full lg:w-[350px] lg:shrink-0 min-h-0 flex-1 lg:flex-none flex-col border-r border-border/60 bg-sidebar overflow-hidden`}>
+        <div className="px-4 py-3 border-b border-border/60">
+          <h1 className="text-[15px] font-bold text-foreground leading-tight">Feed and Speed Grid Generator</h1>
+          <p className="text-[11.5px] text-muted-foreground mt-0.5">
+            GRBL-compatible G-code (always outputs mm · G21)
+          </p>
         </div>
 
         <div className="flex-1 p-3 space-y-3 overflow-y-auto">
-          <div className="flex items-center justify-between bg-muted/20 border border-border/60 rounded-lg px-3 py-2.5">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Units</p>
-              <p className="text-xs text-muted-foreground/60 mt-0.5">Display only — G-code always outputs mm</p>
+          {draftBanner && (
+            <div data-testid="status-draft-banner" role="status" className="rounded-md border border-primary/35 bg-primary/10 px-3 py-2 text-xs text-foreground/90 flex items-start justify-between gap-2">
+              <span>{draftBanner}</span>
+              <span className="flex shrink-0 gap-2">
+                <button type="button" onClick={handleReset} className="text-primary underline">Reset</button>
+                <button type="button" onClick={() => setDraftBanner(null)} className="text-muted-foreground underline">Dismiss</button>
+              </span>
             </div>
-            <button
-              onClick={handleUnitToggle}
-              className="flex items-center gap-0 bg-muted/40 border border-border rounded-md overflow-hidden text-xs font-mono font-semibold"
-            >
-              <span className={`px-3 py-1.5 transition-colors ${unit === "mm" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                mm
-              </span>
-              <span className={`px-3 py-1.5 transition-colors ${unit === "in" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                in
-              </span>
-            </button>
-          </div>
+          )}
+          {storageError && (
+            <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              {storageError}
+            </div>
+          )}
 
-          <Section title="Grid Size">
+          <Section
+            title="Test layout"
+            testId="section-test-layout"
+            summary={`${params.gridCols}×${params.gridRows} ${params.shape} · ${displayShapeSize}${dimUnit(unit)}`}
+          >
             <div className="grid grid-cols-2 gap-2">
               <InputField label="Columns (X)" helpText="How many shapes are arranged across the grid horizontally." value={params.gridCols} onChange={(v) => update("gridCols", Math.max(1, Math.round(v)))} min={1} max={20} testId="input-grid-cols" />
               <InputField label="Rows (Y)" helpText="How many shapes are arranged down the grid vertically." value={params.gridRows} onChange={(v) => update("gridRows", Math.max(1, Math.round(v)))} min={1} max={20} testId="input-grid-rows" />
             </div>
-          </Section>
-
-          <Section title="Shape">
             <ToggleGroup
               label="Shape Type"
               helpText="Choose whether each test shape is cut as a square or a circle."
@@ -282,110 +371,130 @@ export default function Generator() {
               onChange={(v) => handleShapeChange(v as "square" | "circle")}
               testId="toggle-shape"
             />
-            <InputField
-              label="Shape Size"
-              helpText="Sets the width of each square or the diameter of each circle."
-              value={displayShapeSize}
-              onChange={(v) => update("shapeSize", toMm(v, unit))}
-              min={1}
-              unit={dimUnit(unit)}
-              step={dimStep}
-              testId="input-shape-size"
-            />
-            <InputField
-              label="Spacing"
-              helpText="The clear distance between neighboring shapes in the grid."
-              value={displaySpacing}
-              onChange={(v) => update("spacing", toMm(v, unit))}
-              min={0}
-              unit={dimUnit(unit)}
-              step={dimStep}
-              testId="input-spacing"
-            />
-          </Section>
-
-          <Section title="X-Axis — Feed Rate">
             <div className="grid grid-cols-2 gap-2">
-              <InputField label="Min" helpText="The slowest X-axis cutting feed used in the generated test." value={displayFeedMin} onChange={(v) => update("feedRateMin", toMm(v, unit))} min={1} unit={feedUnit(unit)} step={feedStep} testId="input-feed-min" />
-              <InputField label="Max" helpText="The fastest X-axis cutting feed used in the generated test." value={displayFeedMax} onChange={(v) => update("feedRateMax", toMm(v, unit))} min={1} unit={feedUnit(unit)} step={feedStep} testId="input-feed-max" />
+              <InputField
+                label="Shape Size"
+                helpText="Sets the width of each square or the diameter of each circle."
+                value={displayShapeSize}
+                onChange={(v) => update("shapeSize", toMm(v, unit))}
+                min={1}
+                unit={dimUnit(unit)}
+                step={dimStep}
+                testId="input-shape-size"
+              />
+              <InputField
+                label="Spacing"
+                helpText="The clear distance between neighboring shapes in the grid."
+                value={displaySpacing}
+                onChange={(v) => update("spacing", toMm(v, unit))}
+                min={0}
+                unit={dimUnit(unit)}
+                step={dimStep}
+                testId="input-spacing"
+              />
             </div>
           </Section>
 
-          <Section title="Y-Axis — Depth per Pass">
+          <Section
+            title="Cutting ranges"
+            testId="section-cutting-ranges"
+            summary={`${displayFeedMin}–${displayFeedMax} · max ${displayTotalDepthMax}${dimUnit(unit)}`}
+          >
+            <div className="space-y-2">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">X-Axis — Feed Rate</p>
+              <div className="grid grid-cols-2 gap-2">
+                <InputField label="Min" helpText="The slowest X-axis cutting feed used in the generated test." value={displayFeedMin} onChange={(v) => update("feedRateMin", toMm(v, unit))} min={1} unit={feedUnit(unit)} step={feedStep} testId="input-feed-min" />
+                <InputField label="Max" helpText="The fastest X-axis cutting feed used in the generated test." value={displayFeedMax} onChange={(v) => update("feedRateMax", toMm(v, unit))} min={1} unit={feedUnit(unit)} step={feedStep} testId="input-feed-max" />
+              </div>
+            </div>
+            <div className="space-y-2 border-t border-border/50 pt-3">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Y-Axis — Depth per Pass</p>
+              <div className="grid grid-cols-2 gap-2">
+                <InputField label="Min" helpText="The shallowest cutting depth tested on the Y-axis." value={displayDepthMin} onChange={(v) => update("depthMin", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={smallDimStep} testId="input-depth-min" />
+                <InputField label="Max" helpText="The deepest per-pass cutting depth tested on the Y-axis." value={displayDepthMax} onChange={(v) => update("depthMax", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={smallDimStep} testId="input-depth-max" />
+              </div>
+              <InputField label="Number of Passes" helpText="How many depth steps the tool uses to reach the final depth." value={params.passes} onChange={(v) => update("passes", Math.max(1, Math.round(v)))} min={1} max={20} testId="input-passes" />
+              <div className="bg-muted/30 rounded px-2.5 py-1.5 text-xs text-muted-foreground font-mono flex justify-between">
+                <span>Max total depth</span>
+                <span className="text-foreground font-semibold">{displayTotalDepthMax} {dimUnit(unit)}</span>
+              </div>
+            </div>
+          </Section>
+
+          <Section
+            title="Tool and strategy"
+            testId="section-tool-strategy"
+            summary={`⌀${displayBitDiameter}${dimUnit(unit)} · ${params.spindleSpeed.toLocaleString()} RPM · Z${displayZSafety}`}
+          >
             <div className="grid grid-cols-2 gap-2">
-              <InputField label="Min" helpText="The shallowest cutting depth tested on the Y-axis." value={displayDepthMin} onChange={(v) => update("depthMin", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={smallDimStep} testId="input-depth-min" />
-              <InputField label="Max" helpText="The deepest per-pass cutting depth tested on the Y-axis." value={displayDepthMax} onChange={(v) => update("depthMax", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={smallDimStep} testId="input-depth-max" />
+              <InputField label="Bit Diameter" helpText="The cutter diameter used to calculate toolpath spacing and clearance." value={displayBitDiameter} onChange={(v) => update("bitDiameter", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={unit === "in" ? 0.001 : 0.05} testId="input-bit-diameter" />
+              <InputField label="Stepover" helpText="The overlap between adjacent clearing passes, as a percentage of bit diameter." value={params.stepover} onChange={(v) => update("stepover", Math.min(100, Math.max(1, v)))} min={1} max={100} unit="%" step={5} testId="input-stepover" />
             </div>
-            <InputField label="Number of Passes" helpText="How many depth steps the tool uses to reach the final depth." value={params.passes} onChange={(v) => update("passes", Math.max(1, Math.round(v)))} min={1} max={20} testId="input-passes" />
-            <div className="bg-muted/30 rounded px-2 py-1.5 text-xs text-muted-foreground font-mono">
-              Max total depth: <span className="text-foreground font-semibold">{displayTotalDepthMax}{unit}</span>
-            </div>
-          </Section>
-
-          <Section title="Tool Info">
-            <InputField label="Bit Diameter" helpText="The cutter diameter used to calculate toolpath spacing and clearance." value={displayBitDiameter} onChange={(v) => update("bitDiameter", toMm(v, unit))} min={0.001} unit={dimUnit(unit)} step={unit === "in" ? 0.001 : 0.05} testId="input-bit-diameter" />
-            <InputField label="Stepover" helpText="The overlap between adjacent clearing passes, as a percentage of bit diameter." value={params.stepover} onChange={(v) => update("stepover", Math.min(100, Math.max(1, v)))} min={1} max={100} unit="%" step={5} testId="input-stepover" />
             <SpindleSpeedField value={params.spindleSpeed} onChange={(v) => update("spindleSpeed", v)} />
             <InputField label="Z Safety" helpText="The height the tool rapids to for clearance between cutting areas." value={displayZSafety} onChange={(v) => update("zSafety", toMm(v, unit))} min={1} unit={dimUnit(unit)} step={unit === "in" ? 0.1 : 1} testId="input-z-safety" />
-          </Section>
-
-          <Section title="Strategy">
-            <ToggleGroup
-              label="Clearing Strategy"
-              helpText="Raster clears in parallel passes; offset clears with nested loops."
-              options={[
-                { value: "raster", label: "Raster", disabled: params.shape === "circle" },
-                { value: "offset", label: "Offset" },
-              ]}
-              value={params.strategy}
-              onChange={(v) => update("strategy", v as "raster" | "offset")}
-              testId="toggle-strategy"
-            />
-            {params.shape === "circle" && (
-              <p className="text-xs text-muted-foreground/60 font-mono">Raster is not available for circles</p>
-            )}
-            {params.strategy === "offset" && (
+            <div className="space-y-3 border-t border-border/50 pt-3">
               <ToggleGroup
-                label="Offset Direction"
-                helpText="Center Out cuts from the middle outward; Edge In cuts from the boundary inward."
+                label="Clearing Strategy"
+                helpText="Raster clears in parallel passes; offset clears with nested loops."
                 options={[
-                  { value: "center-out", label: "Center Out" },
-                  { value: "edge-in", label: "Edge In" },
+                  { value: "raster", label: "Raster", disabled: params.shape === "circle" },
+                  { value: "offset", label: "Offset" },
                 ]}
-                value={params.offsetDirection ?? "center-out"}
-                onChange={(v) => update("offsetDirection", v as "center-out" | "edge-in")}
-                testId="toggle-offset-direction"
+                value={params.strategy}
+                onChange={(v) => update("strategy", v as "raster" | "offset")}
+                testId="toggle-strategy"
               />
-            )}
-            <ToggleGroup
-              label="Entry Method"
-              helpText="Ramp descends at 10°, starting 40% of the depth per pass above the stock surface, or the previously cleared floor on later passes. A 1 mm depth per pass gives 0.4 mm clearance. Ramp length adapts without a fixed travel limit. Plunge lowers the cutter straight down."
-              options={[
-                { value: "ramp", label: "Ramp" },
-                { value: "plunge", label: "Plunge" },
-              ]}
-              value={params.entry}
-              onChange={(v) => update("entry", v as "ramp" | "plunge")}
-              testId="toggle-entry"
-            />
+              {params.shape === "circle" && (
+                <p className="text-xs text-muted-foreground font-mono">Raster is not available for circles</p>
+              )}
+              {params.strategy === "offset" && (
+                <ToggleGroup
+                  label="Offset Direction"
+                  helpText="Center Out cuts from the middle outward; Edge In cuts from the boundary inward."
+                  options={[
+                    { value: "center-out", label: "Center Out" },
+                    { value: "edge-in", label: "Edge In" },
+                  ]}
+                  value={params.offsetDirection ?? "center-out"}
+                  onChange={(v) => update("offsetDirection", v as "center-out" | "edge-in")}
+                  testId="toggle-offset-direction"
+                />
+              )}
+              <ToggleGroup
+                label="Entry Method"
+                helpText="Ramp descends at 10°, starting 40% of the depth per pass above the stock surface, or the previously cleared floor on later passes. A 1 mm depth per pass gives 0.4 mm clearance. Ramp length adapts without a fixed travel limit. Plunge lowers the cutter straight down."
+                options={[
+                  { value: "ramp", label: "Ramp" },
+                  { value: "plunge", label: "Plunge" },
+                ]}
+                value={params.entry}
+                onChange={(v) => update("entry", v as "ramp" | "plunge")}
+                testId="toggle-entry"
+              />
+            </div>
           </Section>
 
-          <div className="bg-muted/20 rounded-lg border border-border/40 px-3 py-2 text-xs font-mono space-y-1">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Total shapes</span>
-              <span className="text-foreground">{params.gridCols * params.gridRows}</span>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>Plunge rate range</span>
-              <span className="text-foreground">{displayPlungeMin}–{displayPlungeMax} {feedUnit(unit)}</span>
-            </div>
-            {!validationError && (
-              <div className="flex justify-between text-muted-foreground" data-testid="text-path-estimate">
-                <span>Estimated motions</span>
-                <span className="text-foreground">≤ {complexity.estimatedMotionBlocks.toLocaleString()}</span>
+          <details className="rounded-lg border border-border/50 bg-muted/15 px-3 py-2 text-xs">
+            <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+              Technical details ({params.gridCols * params.gridRows} shapes · G21 mm)
+            </summary>
+            <div className="mt-2 space-y-1 font-mono text-xs border-t border-border/40 pt-2">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Total shapes</span>
+                <span className="text-foreground">{params.gridCols * params.gridRows}</span>
               </div>
-            )}
-          </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Plunge rate range</span>
+                <span className="text-foreground">{displayPlungeMin}–{displayPlungeMax} {feedUnit(unit)}</span>
+              </div>
+              {!validationError && (
+                <div className="flex justify-between text-muted-foreground" data-testid="text-path-estimate">
+                  <span>Estimated motions</span>
+                  <span className="text-foreground">≤ {complexity.estimatedMotionBlocks.toLocaleString()}</span>
+                </div>
+              )}
+            </div>
+          </details>
         </div>
 
         <div className="p-3 border-t border-border/60 space-y-2">
@@ -415,17 +524,8 @@ export default function Generator() {
             data-testid="button-generate"
             className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed rounded-md py-2 text-sm font-semibold transition-all shadow-sm"
           >
-            <Download className="w-3.5 h-3.5" />
-            {generated ? "Downloaded — Download again" : "Download G-code"}
-          </button>
-
-          <button
-            onClick={handleReset}
-            data-testid="button-reset"
-            className="w-full flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground text-xs transition-colors py-1"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Reset to defaults
+            <FileCheck2 className="w-4 h-4" />
+            {generated ? "Review G-code again" : "Review G-code"}
           </button>
         </div>
       </div>

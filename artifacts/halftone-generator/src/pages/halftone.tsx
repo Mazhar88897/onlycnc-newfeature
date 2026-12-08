@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import onlyCncsLogo from '@/assets/grid-generator-logo.webp';
 import {
   AlertTriangle,
+  ChevronRight,
   Contrast,
   Download,
   HelpCircle,
   ImageUp,
+  Info,
   Link2,
   Link2Off,
   Maximize,
@@ -33,14 +34,52 @@ import { cn } from '@/lib/utils';
 import { BackgroundRemovalDialog } from '@/components/background-removal-dialog';
 import type { BackgroundMask } from '@/lib/background-mask';
 import { HalftoneGuideDialog } from '@/components/halftone-guide-dialog';
-import { ToolSwitcher } from '@/components/tool-switcher';
+import { BrandWordmark, ToolSwitcher } from '@/components/tool-switcher';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 type Unit = 'mm' | 'in';
 type View = 'source' | 'gray' | 'halftone';
 
+const DRAFT_KEY = 'only-cncs:halftone-draft:v1';
 const ANGLE_PRESETS = [30, 45, 60, 90, 120];
 const HEAVY_HOLES = 25000;
 const TEAL = '#00b9b3';
+
+interface HalftoneDraft {
+  settings: Settings;
+  unit: Unit;
+  lock: boolean;
+  view: View;
+  previewInverted: boolean;
+  lastPhotoName?: string;
+}
+
+function readHalftoneDraft(): { draft: HalftoneDraft | null; error: string | null } {
+  if (typeof window === 'undefined') return { draft: null, error: null };
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return { draft: null, error: null };
+    const parsed = JSON.parse(raw) as Partial<HalftoneDraft>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.settings) return { draft: null, error: null };
+    const merged: Settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+    if (validate(merged)) return { draft: null, error: null };
+    const unit: Unit = parsed.unit === 'in' ? 'in' : 'mm';
+    const view: View = parsed.view === 'source' || parsed.view === 'gray' || parsed.view === 'halftone' ? parsed.view : 'halftone';
+    return {
+      draft: {
+        settings: merged,
+        unit,
+        lock: typeof parsed.lock === 'boolean' ? parsed.lock : true,
+        view,
+        previewInverted: Boolean(parsed.previewInverted),
+        lastPhotoName: typeof parsed.lastPhotoName === 'string' ? parsed.lastPhotoName : undefined,
+      },
+      error: null,
+    };
+  } catch {
+    return { draft: null, error: 'Browser storage is unavailable, so settings cannot be autosaved.' };
+  }
+}
 
 const toU = (mm: number, u: Unit) => (u === 'in' ? mm / 25.4 : mm);
 const fromU = (v: number, u: Unit) => (u === 'in' ? v * 25.4 : v);
@@ -60,14 +99,35 @@ function validate(s: Settings): string | null {
 /* Small building blocks                                               */
 /* ------------------------------------------------------------------ */
 
-function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+function Section({
+  title, children, aside, collapsible = false, defaultOpen = true, summary, testId,
+}: {
+  title: string; children: ReactNode; aside?: ReactNode; collapsible?: boolean; defaultOpen?: boolean; summary?: string; testId?: string;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="border border-[#262c35] bg-[#0d1216] rounded-[3px]">
-      <header className="flex items-center justify-between px-3 h-8 border-b border-[#262c35]">
-        <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</h2>
+    <section data-testid={testId} className="border border-[#262c35] bg-[#0d1216] rounded-[3px]">
+      <header className={cn('flex items-center justify-between gap-2 px-3 min-h-9', (!collapsible || open) && 'border-b border-[#262c35]')}>
+        {collapsible ? (
+          <button
+            type="button"
+            data-testid={testId ? `toggle-${testId}` : undefined}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-[#8b98a5] transition-transform', open && 'rotate-90')} />
+              <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</span>
+            </span>
+            {summary && !open && <span className="truncate font-mono text-[10.5px] text-[#7d8b9a]">{summary}</span>}
+          </button>
+        ) : (
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</h2>
+        )}
         {aside}
       </header>
-      <div className="p-3 space-y-3">{children}</div>
+      {(!collapsible || open) && <div className="p-3 space-y-3">{children}</div>}
     </section>
   );
 }
@@ -197,20 +257,9 @@ const ViewSegmented = Segmented<View>;
 function Stat({ label, value, testId, warn }: { label: string; value: string; testId: string; warn?: boolean }) {
   return (
     <div className="px-3 py-2 border-r border-b border-[#262c35]">
-      <div className="text-[10px] uppercase tracking-[0.12em] text-[#5f6c78]">{label}</div>
+      <div className="text-[10.5px] uppercase tracking-[0.1em] text-[#8b98a5]">{label}</div>
       <div data-testid={testId} className={cn('font-mono text-[13px] mt-0.5 tabular-nums', warn ? 'text-[#f0b04a]' : 'text-[#e3e9ee]')}>{value}</div>
     </div>
-  );
-}
-
-function Wordmark() {
-  return (
-    <img
-      src={onlyCncsLogo}
-      alt="Only CNCs — Making CNC Easy"
-      data-testid="text-wordmark"
-      className="h-10 sm:h-11 w-auto shrink-0 select-none object-contain"
-    />
   );
 }
 
@@ -275,6 +324,11 @@ export default function HalftonePage() {
   const [recommendError, setRecommendError] = useState<string | null>(null);
   const [recommending, setRecommending] = useState(false);
   const [recommendationMode, setRecommendationMode] = useState<'full' | null>(null);
+  const [mobilePanel, setMobilePanel] = useState<'settings' | 'preview'>('settings');
+  const [draftBanner, setDraftBanner] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const draftLoadedRef = useRef(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -327,6 +381,61 @@ export default function HalftonePage() {
       setLoadError('Could not create the sample image.');
     }
   }, [adoptImage]);
+
+  useEffect(() => {
+    if (draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    const { draft, error } = readHalftoneDraft();
+    if (error) setStorageError(error);
+    if (draft) {
+      setSettings(draft.settings);
+      setUnit(draft.unit);
+      setLock(draft.lock);
+      setView(draft.view);
+      setPreviewInverted(draft.previewInverted);
+      const isModified =
+        draft.unit !== 'mm' ||
+        draft.previewInverted ||
+        Boolean(draft.lastPhotoName) ||
+        JSON.stringify({ ...draft.settings, height: DEFAULT_SETTINGS.height }) !== JSON.stringify(DEFAULT_SETTINGS);
+      if (isModified) {
+        setDraftBanner(
+          draft.lastPhotoName
+            ? `Restored your saved settings. Photos stay on your device — re-upload "${draft.lastPhotoName}" to continue with it.`
+            : 'Restored your saved Halftone settings.',
+        );
+      }
+    }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady || invalid) return;
+    try {
+      const payload: HalftoneDraft = {
+        settings,
+        unit,
+        lock,
+        view,
+        previewInverted,
+        lastPhotoName: !isSample && imageName ? imageName : undefined,
+      };
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      setStorageError(null);
+    } catch {
+      setStorageError('Browser storage is full or blocked, so settings could not be autosaved.');
+    }
+  }, [draftReady, settings, unit, lock, view, previewInverted, isSample, imageName, invalid]);
+
+  useEffect(() => {
+    if (isSample || !image) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isSample, image]);
 
   useEffect(() => {
     loadSample();
@@ -483,10 +592,12 @@ export default function HalftonePage() {
   const reset = () => {
     setRecommendation(null);
     setRecommendError(null);
+    setDraftBanner(null);
     setUnit('mm');
     setLock(true);
     setZoom(1);
     setSettings({ ...DEFAULT_SETTINGS, height: image ? +(DEFAULT_SETTINGS.width / (image.width / image.height)).toFixed(3) : DEFAULT_SETTINGS.height });
+    try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   };
 
   const setWidth = (mm: number) => setSettings((s) => ({ ...s, width: mm, height: lock ? +(mm / aspect).toFixed(4) : s.height }));
@@ -574,29 +685,92 @@ export default function HalftonePage() {
           ? { tone: 'busy', text: 'Recalculating' }
           : { tone: 'ok', text: 'Ready to export' };
 
+  const toneAdjusted = settings.brightness !== 0 || settings.contrast !== 0 || settings.gamma !== 1 || settings.blur !== 0 || settings.invert;
+  const halftoneSummary = `Ø ${fmt(settings.maxDiameter, unit)} ${unit} · ${settings.layout}`;
+
   return (
-    <div className="min-h-[100dvh] md:h-[100dvh] flex flex-col bg-[#0b1118] text-[#e3e9ee]">
+    <div className="h-[100dvh] flex flex-col bg-[#0b1118] text-[#e3e9ee] overflow-hidden">
       {/* Top bar */}
-      <header className="h-14 shrink-0 flex items-center gap-4 px-4 border-b border-[#262c35] bg-[#101317]">
-        <Wordmark />
+      <header className="h-14 shrink-0 flex items-center gap-3 px-3 sm:px-4 border-b border-[#262c35] bg-[#101317]">
+        <BrandWordmark />
         <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
         <ToolSwitcher current="halftone" />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <span
+            data-testid="status-draft-state"
+            title={!isSample && image ? 'Settings are saved locally; uploaded photos stay in browser memory and must be re-selected after reload.' : 'Settings are saved locally in this browser.'}
+            className={cn(
+              'hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px]',
+              storageError || (!isSample && image)
+                ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
+                : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]',
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', storageError || (!isSample && image) ? 'bg-[#e3a73b]' : 'bg-[#00b9b3]')} />
+            {storageError ? 'Not autosaved' : !isSample && image ? 'Settings saved · photo local only' : 'Settings saved locally'}
+          </span>
           <UnitSegmented testId="toggle-unit" size="sm" value={unit} onChange={setUnit} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }]} />
-          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+          <button data-testid="button-help" onClick={() => setHelpOpen(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
-          <button data-testid="button-reset" onClick={reset} className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#8b98a5] hover:text-[#e3e9ee] transition-colors">
+          <button data-testid="button-reset" onClick={reset} title="Clear saved draft and reset settings" className="h-8 px-2.5 flex items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] transition-colors">
             <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reset</span>
           </button>
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+      {/* Mobile Settings / Preview switcher */}
+      <nav aria-label="Workspace panels" className="flex shrink-0 items-center gap-2 border-b border-[#262c35] bg-[#0e1217] p-2 md:hidden">
+        {(['settings', 'preview'] as const).map((panel) => (
+          <button
+            key={panel}
+            type="button"
+            data-testid={`button-panel-${panel}`}
+            aria-pressed={mobilePanel === panel}
+            onClick={() => setMobilePanel(panel)}
+            className={cn(
+              'flex-1 h-9 rounded-[2px] text-[13px] font-medium transition-colors',
+              mobilePanel === panel ? 'bg-[#00b9b3] text-[#04201f]' : 'bg-[#161c24] text-[#c4ced7] border border-[#262c35]',
+            )}
+          >
+            {panel === 'settings' ? 'Settings' : 'Preview'}
+          </button>
+        ))}
+        <button
+          type="button"
+          data-testid="button-export-mobile"
+          disabled={!canExport}
+          onClick={exportSvg}
+          className="h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-[2px] bg-[#00b9b3] text-[#04201f] text-[12.5px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed"
+        >
+          <Download className="h-3.5 w-3.5" /> SVG
+        </button>
+      </nav>
+
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* Settings panel */}
-        <aside className="md:w-[340px] shrink-0 md:overflow-y-auto thin-scroll bg-[#101317] border-r border-[#262c35] p-3 space-y-3 order-2 md:order-1">
-          <Section title="Image" aside={isSample ? <span className="text-[9.5px] uppercase tracking-[0.12em] text-[#f0b04a]" data-testid="badge-sample">Built-in sample</span> : null}>
+        <aside className={cn(
+          mobilePanel === 'settings' ? 'flex' : 'hidden',
+          'md:flex md:w-[350px] shrink-0 min-h-0 flex-1 md:flex-none flex-col overflow-y-auto thin-scroll bg-[#101317] border-r border-[#262c35] p-3 space-y-3',
+        )}>
+          {draftBanner && (
+            <div data-testid="status-draft-banner" role="status" className="rounded-[3px] border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
+              <span>{draftBanner}</span>
+              <span className="flex shrink-0 gap-2">
+                <button type="button" onClick={reset} className="text-[#5fe0db] underline">Clear</button>
+                <button type="button" onClick={() => setDraftBanner(null)} className="text-[#8b98a5] underline">Dismiss</button>
+              </span>
+            </div>
+          )}
+          {storageError && (
+            <div role="status" className="rounded-[3px] border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
+              {storageError}
+            </div>
+          )}
+
+          {/* 1. Upload */}
+          <Section title="1. Image" aside={isSample ? <span className="text-[10px] uppercase tracking-[0.12em] text-[#f0b04a]" data-testid="badge-sample">Built-in sample</span> : null}>
             <button
               data-testid="button-upload"
               onClick={() => fileRef.current?.click()}
@@ -607,8 +781,8 @@ export default function HalftonePage() {
             >
               <span className="h-9 w-9 shrink-0 grid place-items-center bg-[#0b1014] border border-[#262c35] rounded-[2px]"><ImageUp className="h-4 w-4 text-[#00b9b3]" /></span>
               <span className="min-w-0">
-                <span className="block text-[12.5px] text-[#e3e9ee]">{image && !isSample ? 'Change image' : 'Upload image'}</span>
-                <span className="block text-[10.5px] text-[#5f6c78] truncate font-mono" data-testid="text-image-name">
+                <span className="block text-[12.5px] font-medium text-[#e3e9ee]">{image && !isSample ? 'Change image' : 'Upload image'}</span>
+                <span className="block text-[11px] text-[#8b98a5] truncate font-mono" data-testid="text-image-name">
                   {image ? `${imageName} · ${image.width}×${image.height}px` : 'PNG, JPG or WebP · drop here'}
                 </span>
               </span>
@@ -642,23 +816,16 @@ export default function HalftonePage() {
               </div>
             )}
             {!isSample && (
-              <button data-testid="button-sample" onClick={loadSample} className="text-[11px] text-[#7d8b9a] hover:text-[#00b9b3] underline underline-offset-2">Use built-in sample instead</button>
+              <button data-testid="button-sample" onClick={loadSample} className="text-[11px] text-[#8b98a5] hover:text-[#00b9b3] underline underline-offset-2">Use built-in sample instead</button>
             )}
             {loadError && <p data-testid="text-load-error" className="text-[11px] text-[#ef6a5e]">{loadError}</p>}
           </Section>
 
-          <Section title="Pre-processing">
-            <SliderField testId="brightness" label="Brightness" min={-100} max={100} step={1} value={settings.brightness} display={`${settings.brightness > 0 ? '+' : ''}${settings.brightness}`} onChange={(v) => set('brightness', v)} />
-            <SliderField testId="contrast" label="Contrast" min={-100} max={100} step={1} value={settings.contrast} display={`${settings.contrast > 0 ? '+' : ''}${settings.contrast}`} onChange={(v) => set('contrast', v)} />
-            <SliderField testId="gamma" label="Gamma / midtones" min={0.1} max={3} step={0.05} value={settings.gamma} display={settings.gamma.toFixed(2)} onChange={(v) => set('gamma', v)} />
-            <SliderField testId="blur" label="Gaussian blur" min={0} max={10} step={0.5} value={settings.blur} display={`${settings.blur.toFixed(1)} px`} onChange={(v) => set('blur', v)} />
-            <Toggle testId="toggle-invert" label={settings.invert ? 'Inverted: light areas drill deeper' : 'Dark areas drill deeper'} checked={settings.invert} onChange={(v) => set('invert', v)} />
-          </Section>
-
+          {/* 2. Output size & V-bit / stock */}
           <Section
-            title="Output size"
+            title="2. Size & V-bit"
             aside={
-              <button data-testid="button-aspect-lock" onClick={() => setLock((l) => !l)} className={cn('flex items-center gap-1 text-[10.5px] transition-colors', lock ? 'text-[#00b9b3]' : 'text-[#5f6c78] hover:text-[#c4ced7]')}>
+              <button data-testid="button-aspect-lock" onClick={() => setLock((l) => !l)} className={cn('flex items-center gap-1 text-[11px] transition-colors', lock ? 'text-[#00b9b3]' : 'text-[#8b98a5] hover:text-[#e3e9ee]')}>
                 {lock ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />} {lock ? 'Ratio locked' : 'Ratio free'}
               </button>
             }
@@ -675,16 +842,75 @@ export default function HalftonePage() {
                 {lenField('Radius', 'cornerRadius', 'input-corner-radius')}
               </div>
             )}
+            <div className="border-t border-[#262c35] pt-3 space-y-2.5">
+              <div>
+                <span className="block text-[11.5px] text-[#9aa6b2] mb-1">V-bit angle</span>
+                <div className="flex gap-1">
+                  {ANGLE_PRESETS.map((a) => (
+                    <button key={a} data-testid={`button-angle-${a}`} onClick={() => set('angle', a)} className={cn('flex-1 h-7 font-mono text-[11.5px] border rounded-[2px] transition-colors', settings.angle === a ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f] font-semibold' : 'border-[#262c35] text-[#9aa6b2] hover:text-[#e3e9ee]')}>
+                      {a}°
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <NumField testId="input-angle" label="Custom angle" value={settings.angle} onCommit={(v) => v > 0 && v < 180 && set('angle', v)} suffix="deg" step={1} min={1} digits={2} />
+                {lenField('Stock thickness (0 = off)', 'stockThickness', 'input-stock')}
+              </div>
+              <div className="flex items-center justify-between gap-2 border border-[#262c35] rounded-[2px] bg-[#0b1014] px-2.5 py-1.5 font-mono text-[11.5px] text-[#c4ced7]">
+                <span data-testid="text-depth-helper">
+                  Max plunge: Ø {fmt(settings.maxDiameter, unit)} → {Number.isFinite(maxDepthPreview) ? fmt(maxDepthPreview, unit) : '—'} {unit}
+                </span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" aria-label="Depth formula" className="text-[#8b98a5] hover:text-[#00d2ca]" title="Depth calculation formula">
+                      <Info className="h-3.5 w-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" sideOffset={6} className="z-[70] w-64 rounded-[3px] border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] text-[#c4ced7] shadow-xl">
+                    <p className="font-semibold text-[#5fe0db]">V-bit depth formula</p>
+                    <p className="mt-1 font-mono text-[11px]">depth = (Ø / 2) / tan(angle / 2)</p>
+                    <p className="mt-1 text-[#9aa6b2]">Verify actual cut depth against your stock thickness in CAM before cutting.</p>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {stockWarn && (
+                <p data-testid="text-stock-warning" className="flex gap-1.5 text-[11.5px] text-[#f0b04a]"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-[1px]" /> Deepest plunge exceeds stock thickness.</p>
+              )}
+            </div>
           </Section>
 
-          <div className="border border-[#262c35] bg-[#0d1216] rounded-[3px] p-3">
+          {/* 3. Recommended Settings */}
+          <div className="border border-[#00b9b3]/35 bg-[#0d151a] rounded-[3px] p-3">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5fe0db]">3. Automatic setup</div>
             {recommendationControl}
           </div>
 
-          <Section title="Halftone">
+          {/* 4. Optional fine-tuning (collapsed by default) */}
+          <Section
+            title="Image adjustments"
+            testId="section-preprocessing"
+            collapsible
+            defaultOpen={false}
+            summary={toneAdjusted ? 'Adjusted' : 'Default'}
+          >
+            <SliderField testId="brightness" label="Brightness" min={-100} max={100} step={1} value={settings.brightness} display={`${settings.brightness > 0 ? '+' : ''}${settings.brightness}`} onChange={(v) => set('brightness', v)} />
+            <SliderField testId="contrast" label="Contrast" min={-100} max={100} step={1} value={settings.contrast} display={`${settings.contrast > 0 ? '+' : ''}${settings.contrast}`} onChange={(v) => set('contrast', v)} />
+            <SliderField testId="gamma" label="Gamma / midtones" min={0.1} max={3} step={0.05} value={settings.gamma} display={settings.gamma.toFixed(2)} onChange={(v) => set('gamma', v)} />
+            <SliderField testId="blur" label="Gaussian blur" min={0} max={10} step={0.5} value={settings.blur} display={`${settings.blur.toFixed(1)} px`} onChange={(v) => set('blur', v)} />
+            <Toggle testId="toggle-invert" label={settings.invert ? 'Inverted: light areas drill deeper' : 'Dark areas drill deeper'} checked={settings.invert} onChange={(v) => set('invert', v)} />
+          </Section>
+
+          <Section
+            title="Dot pattern"
+            testId="section-halftone"
+            collapsible
+            defaultOpen={false}
+            summary={halftoneSummary}
+          >
             <div className="space-y-1">
               <NumField
-                label="Max hole Ø — drag the slider or type a value"
+                label="Maximum hole diameter"
                 testId="input-max-diameter"
                 value={toU(settings.maxDiameter, unit)}
                 onCommit={(v) => set('maxDiameter', clampMaxHoleDiameter(fromU(v, unit)))}
@@ -707,14 +933,14 @@ export default function HalftonePage() {
                 style={{ ['--p' as string]: `${settings.maxDiameter / MAX_HOLE_DIAMETER_MM * 100}%` }}
                 onChange={(e) => set('maxDiameter', clampMaxHoleDiameter(Number(e.target.value)))}
               />
-              <div className="flex justify-between font-mono text-[10px] text-[#7d8b9a]">
-                <span>Min hole: 0 {unit}</span>
+              <div className="flex justify-between font-mono text-[10px] text-[#8b98a5]">
+                <span>Min: 0 {unit}</span>
                 <span>Cap: {unit === 'mm' ? '25 mm' : '0.98425 in'}</span>
               </div>
             </div>
             <div className="space-y-1">
               <NumField
-                label="Dot Spacing — Pitch (centre-to-centre)"
+                label="Dot spacing (pitch)"
                 testId="input-pitch"
                 value={toU(settings.pitch, unit)}
                 onCommit={v => updatePitch(fromU(v, unit))}
@@ -726,7 +952,7 @@ export default function HalftonePage() {
               <input
                 type="range"
                 data-testid="slider-pitch"
-                aria-label="Dot Spacing — Pitch"
+                aria-label="Dot spacing (pitch)"
                 aria-valuetext={`${toU(settings.pitch, unit).toFixed(unit === 'in' ? 5 : 3)} ${unit}`}
                 className="rng"
                 min={MIN_PITCH_MM}
@@ -736,12 +962,12 @@ export default function HalftonePage() {
                 style={{ ['--p' as string]: `${(settings.pitch - MIN_PITCH_MM) / (pitchSliderMax - MIN_PITCH_MM) * 100}%` }}
                 onChange={e => updatePitch(Number(e.target.value))}
               />
-              <p className="text-[10.5px] text-[#7d8b9a]">Smaller spacing gives more dots and potentially finer detail, but increases machining time.</p>
+              <p className="text-[10.5px] text-[#8b98a5]">Smaller spacing gives more dots and finer detail, but increases machining time.</p>
             </div>
             <div className="space-y-1">
               <SliderField
                 testId="gap-percent"
-                label="Material Gap (% of Pitch)"
+                label="Material gap (% of pitch)"
                 min={0}
                 max={Math.max(MAX_GAP_PERCENT, gapPercent)}
                 step={0.5}
@@ -749,18 +975,17 @@ export default function HalftonePage() {
                 onChange={value => updateGapPercent(Math.min(MAX_GAP_PERCENT, value))}
                 display={`${Number(gapPercent.toFixed(2))}% · ${toU(settings.gap, unit).toFixed(unit === 'in' ? 5 : 3)} ${unit}`}
               />
-              <p data-testid="text-physical-gap" className="text-[10.5px] leading-snug text-[#7d8b9a]">
-                Minimum material bridge: <span className="font-mono text-[#c4ced7]">{toU(settings.gap, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>. Scales with spacing—check it suits your stock.
+              <p data-testid="text-physical-gap" className="text-[10.5px] leading-snug text-[#8b98a5]">
+                Minimum material bridge: <span className="font-mono text-[#c4ced7]">{toU(settings.gap, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>.
               </p>
               {settings.gap === 0 && <p role="status" className="text-[11px] text-[#f0b04a]">0% leaves no guaranteed material bridge; adjacent holes may touch.</p>}
             </div>
-            <div data-testid="text-effective-max-diameter" className={cn('text-[11px] leading-relaxed border border-[#262c35] rounded-[2px] px-2 py-1.5', spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'text-[#f0b04a]' : 'text-[#7d8b9a]')}>
+            <div data-testid="text-effective-max-diameter" className={cn('text-[11px] leading-relaxed border border-[#262c35] rounded-[2px] px-2 py-1.5', spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'text-[#f0b04a]' : 'text-[#8b98a5]')}>
               {spacingMaxDiameter < settings.maxDiameter - 1e-7 ? 'Spacing limits maximum hole Ø to ' : 'Maximum hole Ø allowed by spacing: '}
               <span className="font-mono">{toU(spacingMaxDiameter, unit).toFixed(unit === 'in' ? 5 : 3)} {unit}</span>.
-              {' Borders'}{settings.layout === 'jitter' ? ' and jittered neighbours' : ''} may reduce individual holes further.
             </div>
             <div>
-              <span className="block text-[11px] text-[#7d8b9a] mb-1">Layout</span>
+              <span className="block text-[11.5px] text-[#9aa6b2] mb-1">Layout</span>
               <Segmented testId="layout" value={settings.layout} onChange={(v) => set('layout', v)} options={[{ value: 'grid', label: 'Grid' }, { value: 'hex', label: 'Hex' }, { value: 'jitter', label: 'Jittered' }]} />
             </div>
             {settings.layout === 'jitter' && (
@@ -768,33 +993,7 @@ export default function HalftonePage() {
             )}
           </Section>
 
-          <Section title="V-bit & depth">
-            <div>
-              <span className="block text-[11px] text-[#7d8b9a] mb-1">Bit angle</span>
-              <div className="flex gap-1">
-                {ANGLE_PRESETS.map((a) => (
-                  <button key={a} data-testid={`button-angle-${a}`} onClick={() => set('angle', a)} className={cn('flex-1 h-7 font-mono text-[11.5px] border rounded-[2px] transition-colors', settings.angle === a ? 'bg-[#00b9b3] border-[#00b9b3] text-[#04201f]' : 'border-[#262c35] text-[#8b98a5] hover:text-[#e3e9ee]')}>
-                    {a}°
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <NumField testId="input-angle" label="Custom angle" value={settings.angle} onCommit={(v) => v > 0 && v < 180 && set('angle', v)} suffix="deg" step={1} min={1} digits={2} />
-              {lenField('Stock (0 = off)', 'stockThickness', 'input-stock')}
-            </div>
-            <div className="border border-[#262c35] rounded-[2px] bg-[#0b1014] px-2.5 py-2 font-mono text-[11px] text-[#7d8b9a] leading-relaxed">
-              <div>depth = (Ø / 2) / tan(angle / 2)</div>
-              <div className="text-[#c4ced7]" data-testid="text-depth-helper">
-                Ø {fmt(settings.maxDiameter, unit)} → {Number.isFinite(maxDepthPreview) ? fmt(maxDepthPreview, unit) : '—'} {unit} deep
-              </div>
-            </div>
-            {stockWarn && (
-              <p data-testid="text-stock-warning" className="flex gap-1.5 text-[11px] text-[#f0b04a]"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-[1px]" /> Deepest plunge exceeds stock thickness.</p>
-            )}
-          </Section>
-
-          <p data-testid="text-cam-notice" className="flex gap-1.5 px-1 text-[10.5px] leading-snug text-[#7d8b9a]"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-[1px] text-[#f0b04a]" /> The SVG is geometry only. Assign plunge/drill toolpaths in your CAM software and verify depths against your actual stock before cutting.</p>
+          <p data-testid="text-cam-notice" className="flex gap-1.5 px-1 text-[11px] leading-snug text-[#8b98a5]"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-[1px] text-[#f0b04a]" /> The SVG is geometry only. Assign plunge/drill toolpaths in your CAM software and verify depths against your actual stock before cutting.</p>
           <button
             data-testid="button-export"
             disabled={!canExport}
@@ -806,24 +1005,27 @@ export default function HalftonePage() {
         </aside>
 
         {/* Preview */}
-        <main className="flex-1 min-w-0 flex flex-col order-1 md:order-2">
-          <div className="h-11 shrink-0 flex items-center gap-2 px-3 border-b border-[#262c35] bg-[#0d1216] overflow-x-auto thin-scroll">
-            <div className="w-[250px] shrink-0">
+        <main className={cn(
+          mobilePanel === 'preview' ? 'flex' : 'hidden',
+          'md:flex flex-1 min-w-0 min-h-0 flex-col',
+        )}>
+          <div className="min-h-11 shrink-0 flex flex-wrap md:flex-nowrap items-center gap-2 px-3 py-1.5 border-b border-[#262c35] bg-[#0d1216] overflow-x-auto thin-scroll">
+            <div className="w-[220px] sm:w-[250px] shrink-0">
               <ViewSegmented testId="view" size="sm" value={view} onChange={setView} options={[{ value: 'source', label: 'Source' }, { value: 'gray', label: 'Grayscale' }, { value: 'halftone', label: 'Halftone' }]} />
             </div>
-            <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#8b98a5]')} title="Invert the image preview only; the white workspace, machining settings and export are unaffected">
-              <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Inverted preview' : 'Invert preview'}
+            <button data-testid="button-preview-bg" aria-pressed={previewInverted} onClick={() => setPreviewInverted((inverted) => !inverted)} className={cn('h-7 px-2 flex items-center gap-1.5 border rounded-[2px] text-[11px] hover:text-[#e3e9ee] shrink-0', previewInverted ? 'border-[#00b9b3] text-[#00d2ca]' : 'border-[#262c35] text-[#9aa6b2]')} title="Invert the image preview only; machining settings and SVG export are unaffected">
+              <Contrast className="h-3.5 w-3.5" /> {previewInverted ? 'Preview inverted (visual only)' : 'Invert preview only'}
             </button>
             <div className="flex items-center border border-[#262c35] rounded-[2px] shrink-0">
-              <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#8b98a5] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
+              <button data-testid="button-zoom-out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom out"><Minus className="h-3.5 w-3.5" /></button>
               <span data-testid="text-zoom" className="w-12 text-center font-mono text-[11px] text-[#c4ced7]">{Math.round(zoom * 100)}%</span>
-              <button data-testid="button-zoom-in" onClick={() => setZoom((z) => Math.min(12, +(z * 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#8b98a5] hover:text-[#e3e9ee]" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
-              <button data-testid="button-zoom-fit" onClick={() => setZoom(1)} className="h-7 px-2 flex items-center gap-1 border-l border-[#262c35] text-[11px] text-[#8b98a5] hover:text-[#e3e9ee]"><Maximize className="h-3 w-3" /> Fit</button>
+              <button data-testid="button-zoom-in" onClick={() => setZoom((z) => Math.min(12, +(z * 1.25).toFixed(3)))} className="h-7 w-7 grid place-items-center text-[#9aa6b2] hover:text-[#e3e9ee]" aria-label="Zoom in"><Plus className="h-3.5 w-3.5" /></button>
+              <button data-testid="button-zoom-fit" onClick={() => setZoom(1)} className="h-7 px-2 flex items-center gap-1 border-l border-[#262c35] text-[11px] text-[#9aa6b2] hover:text-[#e3e9ee]"><Maximize className="h-3 w-3" /> Fit</button>
             </div>
             <div className="ml-auto flex items-center gap-3 shrink-0">
               <span data-testid="status-compute" className="flex items-center gap-1.5 text-[11px]">
                 <span className={cn('h-1.5 w-1.5 rounded-full', status.tone === 'ok' && 'bg-[#00b9b3]', status.tone === 'busy' && 'bg-[#f0b04a] animate-pulse', status.tone === 'err' && 'bg-[#ef6a5e]', status.tone === 'idle' && 'bg-[#56636f]')} />
-                <span className={cn('max-w-[260px] truncate', status.tone === 'err' ? 'text-[#ef6a5e]' : 'text-[#7d8b9a]')}>{status.text}</span>
+                <span className={cn('max-w-[240px] truncate', status.tone === 'err' ? 'text-[#ef6a5e]' : 'text-[#9aa6b2]')}>{status.text}</span>
               </span>
               <button
                 data-testid="button-export-desktop"
@@ -836,7 +1038,7 @@ export default function HalftonePage() {
             </div>
           </div>
 
-          <div ref={workspaceRef} className="relative flex-1 min-h-[58vh] md:min-h-0 overflow-auto thin-scroll workspace-grid light">
+          <div ref={workspaceRef} className="relative flex-1 min-h-0 overflow-auto thin-scroll workspace-grid light">
             {image ? (
               <div className="min-w-full min-h-full grid place-items-center" style={{ padding: pad }}>
                 <div className="relative" style={{ width: dispW, height: dispH }}>
@@ -866,7 +1068,7 @@ export default function HalftonePage() {
                 <div className="text-center max-w-xs">
                   <div className="mx-auto mb-4 h-14 w-14 grid place-items-center border border-[#262c35] bg-[#101317]"><ImageUp className="h-6 w-6 text-[#00b9b3]" /></div>
                   <p className="text-[13px] text-[#c4ced7]">No image loaded</p>
-                  <p className="text-[11.5px] text-[#5f6c78] mt-1">Upload a PNG, JPG or WebP to start drilling dots.</p>
+                  <p className="text-[11.5px] text-[#8b98a5] mt-1">Upload a PNG, JPG or WebP to start drilling dots.</p>
                   <button data-testid="button-empty-upload" onClick={() => fileRef.current?.click()} className="mt-4 h-8 px-3 bg-[#00b9b3] text-[#04201f] text-[12px] font-semibold rounded-[2px]">Choose image</button>
                 </div>
               </div>
@@ -880,20 +1082,45 @@ export default function HalftonePage() {
 
           {/* Readout */}
           <div className="shrink-0 border-t border-[#262c35] bg-[#101317]">
-            {(heavy || result?.clamped || (result && result.holes.length === 0 && !stale)) && (
+            {(heavy || result?.clamped || stockWarn || (result && result.holes.length === 0 && !stale)) && (
               <div className="px-3 py-1.5 border-b border-[#262c35] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#f0b04a]" data-testid="text-warnings">
-                {heavy && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {result!.holes.length.toLocaleString()} holes / {result!.candidateCount.toLocaleString()} sites — large files may slow CAM software. Increase pitch to reduce.</span>}
-                {result?.clamped && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Hole diameters clamped to keep the minimum web.</span>}
+                {stockWarn && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Deepest plunge exceeds stock thickness.</span>}
+                {heavy && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {result!.holes.length.toLocaleString()} holes — large files may slow CAM software. Increase spacing to reduce.</span>}
+                {result?.clamped && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Hole diameters clamped to keep the minimum material gap.</span>}
                 {result && result.holes.length === 0 && !stale && <span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> No holes generated — adjust tones, maximum hole size or spacing.</span>}
               </div>
             )}
-            <div className={cn('grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 transition-opacity', stale && 'opacity-60')}>
+            <div className={cn('grid grid-cols-2 sm:grid-cols-5 items-stretch transition-opacity', stale && 'opacity-60')}>
+              <Stat testId="stat-dimensions" label={`Final size (${unit})`} value={`${fmt(shown.width, unit)} × ${fmt(shown.height, unit)}`} />
+              <Stat testId="stat-depth" label={`Plunge depth (${unit})`} value={result && result.holes.length ? `${fmt(result.minDepth, unit)} – ${fmt(result.maxDepth, unit)}` : '—'} warn={stockWarn} />
               <Stat testId="stat-holes" label="Holes" value={result ? result.holes.length.toLocaleString() : '—'} warn={heavy} />
               <Stat testId="stat-diameter" label={`Hole Ø (${unit})`} value={result && result.holes.length ? `${fmt(result.minDiameter, unit)} – ${fmt(result.maxDiameter, unit)}` : '—'} warn={result?.clamped} />
-              <Stat testId="stat-depth" label={`Plunge depth (${unit})`} value={result && result.holes.length ? `${fmt(result.minDepth, unit)} – ${fmt(result.maxDepth, unit)}` : '—'} warn={stockWarn} />
-              <Stat testId="stat-dimensions" label={`Final size (${unit})`} value={`${fmt(shown.width, unit)} × ${fmt(shown.height, unit)}`} />
-              <Stat testId="stat-layout" label="Layout · bit" value={`${shown.layout} · ${shown.angle}°`} />
-              <Stat testId="stat-candidates" label="Grid sites" value={result ? result.candidateCount.toLocaleString() : '—'} />
+              <div className="col-span-2 sm:col-span-1 px-3 py-2 border-b border-[#262c35] flex items-center justify-between sm:justify-center">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid="button-readout-more"
+                      className="inline-flex items-center gap-1.5 text-[11.5px] text-[#00d2ca] underline underline-offset-2 hover:text-white"
+                    >
+                      <Info className="h-3.5 w-3.5" /> More info
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" side="top" sideOffset={8} className="z-[70] w-64 rounded-[3px] border-[#323b46] bg-[#151b22] p-3 text-[11.5px] text-[#c4ced7] shadow-xl space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-[#8b98a5]">Layout · V-bit</span>
+                      <span data-testid="stat-layout" className="font-mono text-[#e3e9ee]">{shown.layout} · {shown.angle}°</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#8b98a5]">Grid sites</span>
+                      <span data-testid="stat-candidates" className="font-mono text-[#e3e9ee]">{result ? result.candidateCount.toLocaleString() : '—'}</span>
+                    </div>
+                    <div className="border-t border-[#262c35] pt-2 text-[11px] text-[#8b98a5]">
+                      Formula: <span className="font-mono text-[#c4ced7]">depth = (Ø / 2) / tan(angle / 2)</span>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>
           </div>
         </main>

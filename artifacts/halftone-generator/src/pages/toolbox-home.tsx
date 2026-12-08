@@ -27,36 +27,44 @@ const workflows = [
   {
     number: "01",
     name: "Feed and Speed Grid Generator",
+    shortName: "Feed & Speed Grid",
     description: "Quickly create a feeds and speeds test grid to help dial-in your settings",
     href: "/grid-generator/",
     label: "TEST & CALIBRATE",
+    output: "G-code",
     icon: Grid2X2,
     visual: "grid",
   },
   {
     number: "02",
     name: "Halftone Generator",
+    shortName: "Halftone",
     description: "Turn an image into a machinable dot pattern with control over every pass.",
     href: "/halftone",
     label: "IMAGE TO TOOLPATH",
+    output: "SVG",
     icon: CircleDot,
     visual: "halftone",
   },
   {
     number: "03",
     name: "Vector Pattern Tool",
+    shortName: "Vector Pattern",
     description: "Build precise repeating vector patterns, ready to take to the machine.",
     href: "/vector-pattern/",
     label: "DESIGN & REPEAT",
+    output: "SVG",
     icon: ScanLine,
     visual: "vector",
   },
   {
     number: "04",
     name: "Spoilboard Generator",
+    shortName: "Spoilboard",
     description: "Lay out spoilboard strips, T-tracks and holes, then export true-scale SVGs for CAD/CAM.",
     href: "/spoilboard-generator/",
     label: "BUILD YOUR WORK SURFACE",
+    output: "SVG",
     icon: Grid2X2,
     visual: "spoilboard",
   },
@@ -121,7 +129,17 @@ export default function ToolboxHome() {
           <div className="eyebrow"><span className="eyebrow-rule" /> CNC WORKFLOW SELECTOR <span className="eyebrow-index">/ 001—004</span></div>
           <h1 id="toolbox-title">The right tool<br />for <em>the next cut.</em></h1>
           <p className="hero-lede">From first test grid to finished pattern. Choose a workflow, dial in your settings, and make something real.</p>
-          <a className="hero-jump" href="#workflows"><span>CHOOSE A WORKFLOW</span><ArrowDownRight size={16} strokeWidth={1.7} /></a>
+          <nav className="hero-quick-links" aria-label="Quick launch tools" data-testid="nav-quick-tools">
+            {workflows.map(({ number, shortName, href, output }) => (
+              <a key={href} href={href} className="hero-quick-link">
+                <span className="hero-quick-num">{number}</span>
+                <span className="hero-quick-name">{shortName}</span>
+                <span className="hero-quick-output">{output}</span>
+                <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+          <a className="hero-jump" href="#workflows"><span>COMPARE ALL WORKFLOWS</span><ArrowDownRight size={16} strokeWidth={1.7} /></a>
         </div>
         <div className="hero-graphic" aria-hidden="true">
           <div className="hero-graphic-top"><span>OC / FIELD SYSTEMS</span><span>01—04</span></div>
@@ -145,9 +163,15 @@ export default function ToolboxHome() {
           <p>Start with what you're making.<br />We'll take it from there.</p>
         </div>
         <div className="workflow-list">
-          {workflows.map(({ number, name, description, href, label, icon: Icon, visual }) => (
+          {workflows.map(({ number, name, description, href, label, output, icon: Icon, visual }) => (
             <a className={`workflow-card workflow-${visual}`} href={href} key={name}>
-              <div className="workflow-card-top"><span className="workflow-number">{number}<i /></span><span className="workflow-tag">{label}</span></div>
+              <div className="workflow-card-top">
+                <span className="workflow-number">{number}<i /></span>
+                <div className="workflow-badges">
+                  <span className="workflow-output" data-testid={`badge-output-${visual}`}>{output === "G-code" ? "G-code (.nc)" : "SVG for CAM"}</span>
+                  <span className="workflow-tag">{label}</span>
+                </div>
+              </div>
               <PatternGraphic kind={visual} />
               <div className="workflow-card-bottom">
                 <div className="workflow-copy"><span className="workflow-icon"><Icon size={15} strokeWidth={1.7} /></span><h3>{name}</h3><p>{description}</p></div>

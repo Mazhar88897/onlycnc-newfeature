@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, FolderOpen, Save, Check, AlertTriangle } from 'lucide-react';
-import onlyCncsLogo from '@/assets/grid-generator-logo.webp';
-import { ToolSwitcher } from '@/components/tool-switcher';
+import { ChevronLeft, ChevronRight, FolderOpen, Save, Check, AlertTriangle, RotateCcw } from 'lucide-react';
+import { BrandWordmark, ToolSwitcher } from '@/components/tool-switcher';
 import { STAGES, DEFAULT_CONFIG, DRAFT_KEY, configSchema, serializeProject, parseProject, toDisplay, type Config } from '@/lib/spoilboard/project';
 import { generateGeometry, type Geometry } from '@/lib/spoilboard/geometry';
 import { autoSpaceInsertDogHoles, hasInsertDogOverlap } from '@/lib/spoilboard/auto-spacing';
@@ -155,17 +154,58 @@ export default function SpoilboardGenerator() {
 
   const stageIssues = geometry.issues.filter(i => i.stage === stage);
   const counts = STAGES.map((_, i) => geometry.issues.filter(x => x.stage === i).length);
+  const stageIncluded: Record<number, boolean> = {
+    1: config.tracks.enabled,
+    2: config.inserts.enabled,
+    3: config.dogs.enabled,
+    4: config.grid.enabled,
+  };
+  const isOptionalStage = stage >= 1 && stage <= 4;
+  const currentIncluded = isOptionalStage ? stageIncluded[stage] : true;
+  const clearDraft = () => {
+    setAutomaticSpacingRestore(null);
+    setConfig(DEFAULT_CONFIG);
+    setStage(0);
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    setBanner({ tone: 'info', text: 'Draft reset to default spoilboard settings.' });
+  };
   const props = { c: config, update, g: geometry };
 
   return (
     <DraftValidityContext.Provider value={reportInvalid}>
     <div className="flex h-[100dvh] flex-col bg-background text-foreground">
-      <header className="flex min-h-14 shrink-0 items-center gap-4 border-b border-border bg-[#101317] px-3 sm:px-4">
-        <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:block">Only CNCs toolbox</span>
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-[#101317] px-3 sm:px-4">
+        <BrandWordmark />
+        <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
         <ToolSwitcher current="spoilboard" />
-        <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#262c35] px-2.5 py-1.5 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden sm:inline">Open</span></button>
-          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#00b9b3]/50 px-2.5 py-1.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden sm:inline">Save project file</span></button>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <span
+            data-testid="status-draft-state"
+            className={`hidden md:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] ${
+              storageError || !schemaOk
+                ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
+                : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${storageError || !schemaOk ? 'bg-[#e3a73b]' : 'bg-[#00b9b3]'}`} />
+            {storageError ? 'Not autosaved' : !schemaOk ? 'Unsaved edits' : 'Draft saved locally'}
+          </span>
+          <div className="flex border border-[#262c35] rounded-[2px] bg-[#0b1014] p-[2px]" role="group" aria-label="Display units">
+            {(['mm', 'in'] as const).map(u => (
+              <button
+                key={u}
+                type="button"
+                data-testid={`header-unit-${u}`}
+                onClick={() => update(x => { x.unit = u; })}
+                className={`px-2 h-6 rounded-[1px] text-[11px] font-medium transition-colors ${config.unit === u ? 'bg-[#00b9b3] text-[#04201f]' : 'text-[#8b98a5] hover:text-[#e3e9ee]'}`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-label="Open project" data-testid="button-open-project" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2.5 text-[11.5px] text-[#c4ced7] hover:border-[#3a434f]"><FolderOpen className="h-3.5 w-3.5" /><span className="hidden sm:inline">Open</span></button>
+          <button type="button" aria-label="Save project file as JSON" disabled={unappliedInputs.size > 0} title={unappliedInputs.size ? 'Finish or correct blank/non-numeric inputs before saving.' : 'Download an editable .json project file. Use Review & export for SVG geometry.'} data-testid="button-save-project" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#00b9b3]/50 px-2.5 text-[11.5px] text-[#5fe0db] hover:bg-[#00b9b3]/10 disabled:opacity-40"><Save className="h-3.5 w-3.5" /><span className="hidden sm:inline">Save project</span></button>
+          <button type="button" aria-label="Reset draft" title="Clear local draft and reset to defaults" data-testid="button-reset-draft" onClick={clearDraft} className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#262c35] px-2 text-[11.5px] text-[#8b98a5] hover:text-[#e3e9ee]"><RotateCcw className="h-3.5 w-3.5" /></button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" data-testid="input-open-project" aria-label="Open spoilboard project file" onChange={e => void open(e.target.files?.[0])} />
         </div>
       </header>
@@ -179,18 +219,17 @@ export default function SpoilboardGenerator() {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <aside className={`${panel === 'settings' ? 'flex' : 'hidden'} min-h-0 w-full flex-1 flex-col border-r border-border/60 bg-sidebar lg:flex lg:w-[380px] lg:flex-none`}>
-          <div className="border-b border-border/60 px-4 py-4">
-            <img src={onlyCncsLogo} alt="Only CNCs" className="mb-2 h-[52px] w-auto" />
-            <h1 className="text-base font-bold leading-tight">Only CNCs Spoilboard Generator</h1>
-            <p className="mt-1 text-xs text-muted-foreground">Tracks, inserts, dogs and grid as registered SVG layers</p>
+          <div className="border-b border-border/60 px-4 py-3">
+            <h1 className="text-[15px] font-bold leading-tight text-[#e8eef3]">Spoilboard Generator</h1>
+            <p className="mt-0.5 text-[11.5px] text-[#8a96a3]">Tracks, inserts, dogs and grid as registered SVG layers</p>
           </div>
           <ol className="grid grid-cols-6 border-b border-border/60" aria-label="Stages">
             {STAGES.map((s, i) => (
               <li key={s}>
                 <button type="button" data-testid={`button-stage-${i}`} aria-current={stage === i ? 'step' : undefined} title={s} onClick={() => go(i)}
-                  className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] transition-colors ${stage === i ? 'text-[#5fe0db]' : 'text-[#5f6c78] hover:text-[#c4ced7]'}`}>
+                  className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] transition-colors ${stage === i ? 'text-[#5fe0db]' : 'text-[#8a96a3] hover:text-[#e8eef3]'}`}>
                   <span className={`font-mono text-[12px] ${counts[i] ? 'text-[#e5534b]' : ''}`}>{String(i + 1).padStart(2, '0')}</span>
-                  <span aria-hidden="true" className="text-[9px]">{['Board', 'Tracks', 'Inserts', 'Dogs', 'Grid', 'Review'][i]}</span>
+                  <span aria-hidden="true" className="text-[9.5px]">{['Board', 'Tracks', 'Inserts', 'Dogs', 'Grid', 'Review'][i]}</span>
                   <span className="sr-only">{s}{counts[i] ? `, ${counts[i]} issues` : ''}</span>
                   {stage === i && <span className="absolute bottom-0 left-1 right-1 h-[2px] bg-[#00b9b3]" />}
                 </button>
@@ -198,14 +237,31 @@ export default function SpoilboardGenerator() {
             ))}
           </ol>
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
-            <div className="mb-3 flex items-baseline justify-between">
-              <div className="flex items-center gap-2">
-                <h2 data-testid="text-stage-title" className="text-[13px] font-semibold">{STAGES[stage]}</h2>
-                {stage >= 1 && stage <= 4 && <span className="rounded-sm border border-[#262c35] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[#8a96a3]">Optional</span>}
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 data-testid="text-stage-title" className="text-[13.5px] font-semibold text-[#e8eef3]">{STAGES[stage]}</h2>
+                {isOptionalStage && (
+                  <span
+                    data-testid="badge-stage-inclusion"
+                    className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+                      currentIncluded
+                        ? 'border-[#00b9b3]/45 bg-[#00b9b3]/10 text-[#5fe0db]'
+                        : 'border-[#323b46] bg-[#0b0e12] text-[#8a96a3]'
+                    }`}
+                  >
+                    {currentIncluded ? 'Included' : 'Not included'}
+                  </span>
+                )}
               </div>
-              <span className="font-mono text-[10px] text-[#5f6c78]">{stage + 1} / 6</span>
+              <span className="font-mono text-[11px] text-[#8a96a3]">{stage + 1} / 6</span>
             </div>
-            {stage >= 1 && stage <= 4 && <p className="mb-3 text-[10.5px] text-[#5f6c78]">Skip this step if you do not need it. Skipping keeps the current settings unchanged.</p>}
+            {isOptionalStage && (
+              <p className="mb-3 text-[11px] leading-snug text-[#8a96a3]">
+                {currentIncluded
+                  ? 'Included on this board. Turn the switch off below to exclude it, or continue to keep these settings.'
+                  : 'Not included on this board. Turn the switch on below to add it, or continue without it.'}
+              </p>
+            )}
             <div className="mb-3 space-y-2">
               {banner && <div data-testid="status-banner" role="status"><Note tone={banner.tone}><span className="flex flex-wrap items-start justify-between gap-2"><span>{banner.text}</span><span className="flex shrink-0 gap-2">{automaticSpacingRestore && <button type="button" data-testid="button-restore-automatic-spacing" onClick={restoreAutomaticSpacing} className="underline">Restore previous spacing</button>}<button type="button" data-testid="button-dismiss-banner" onClick={() => setBanner(null)} className="underline">Dismiss</button></span></span></Note></div>}
               {storageError && <div data-testid="status-storage"><Note tone="warn">{storageError}</Note></div>}
@@ -221,9 +277,19 @@ export default function SpoilboardGenerator() {
             {stage < 5 && stageIssues.length > 0 && <div className="mt-4"><IssueList issues={stageIssues} onEdit={go} onExclude={exclude} autoSpacing={autoSpacingControls} showStageLink={false} testId="stage-issues" /></div>}
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 bg-[#0e1115] px-4 py-2.5">
-            <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-3 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
-            {stage >= 1 && stage <= 4 && <button type="button" data-testid="button-skip-stage" title="Move to the next step without changing these settings." onClick={() => go(stage + 1)} className="rounded-[3px] px-2 py-1.5 text-[11px] text-[#8a96a3] hover:text-[#c4ced7]">Skip step</button>}
-            <span data-testid="status-issue-total" className={`flex-1 text-center font-mono text-[10.5px] ${geometry.issues.length ? 'text-[#e5534b]' : 'text-[#5fe0db]'}`}>
+            <button type="button" data-testid="button-back" disabled={stage === 0} onClick={() => go(stage - 1)} className="inline-flex items-center gap-1 rounded-[3px] border border-[#262c35] px-2.5 py-1.5 text-[12px] text-[#c4ced7] disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" />Back</button>
+            {isOptionalStage && (
+              <button
+                type="button"
+                data-testid="button-skip-stage"
+                title="Keep the current settings on this stage and move to the next step."
+                onClick={() => go(stage + 1)}
+                className="rounded-[3px] px-2 py-1.5 text-[11px] text-[#9aa6b2] hover:text-[#e8eef3]"
+              >
+                Keep settings &amp; continue
+              </button>
+            )}
+            <span data-testid="status-issue-total" className={`flex-1 text-center font-mono text-[11px] ${geometry.issues.length ? 'text-[#e5534b]' : 'text-[#5fe0db]'}`}>
               {geometry.issues.length ? `${geometry.issues.length} issue${geometry.issues.length === 1 ? '' : 's'}` : unappliedInputs.size ? 'Unapplied input' : <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" />valid</span>}
             </span>
             <button type="button" data-testid="button-next" disabled={stage === 5} onClick={() => go(stage + 1)} className="inline-flex items-center gap-1 rounded-[3px] bg-[#00b9b3] px-3 py-1.5 text-[12px] font-semibold text-[#06201f] disabled:opacity-30">{stage === 4 ? 'Review' : 'Next'}<ChevronRight className="h-3.5 w-3.5" /></button>

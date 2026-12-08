@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, FileUp, Hand, Hexagon, HelpCircle, Info, Maximize, Minus, MousePointer2,
+  AlertTriangle, CheckCircle2, ChevronDown, Circle, Download, FilePlus2, FileUp, Hand, Hexagon, HelpCircle, Home, Info, Maximize, Minus, MousePointer2,
   PenTool, Plus, Redo2, Sparkles, Spline, Square, Star, Triangle, Undo2, X,
 } from 'lucide-react';
 import { toUnit, type XY } from '@/lib/model';
@@ -11,7 +11,7 @@ import { Workspace, type GridState, type ViewState } from '@/components/workspac
 import { CropPanel, DocumentPanel, EffectPanel, LayersPanel, ObjectPanel } from '@/components/panels';
 import { AlignmentPanel } from '@/components/alignment-panel';
 import { HelpDialog } from '@/components/help-dialog';
-import { Btn, Segmented, Wordmark } from '@/components/ui-kit';
+import { Btn, Section, Segmented, Wordmark } from '@/components/ui-kit';
 import { importVectorText, MAX_VECTOR_FILE_BYTES } from '@/lib/import-vector';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -149,62 +149,99 @@ export default function EditorPage() {
 
   return (
     <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col bg-[#0b1118] text-[#e3e9ee]">
-      <header className="min-h-14 sm:h-14 shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4 px-3 sm:px-4 py-2 sm:py-0 border-b border-[#262c35] bg-[#101317]">
+      <header className="min-h-14 sm:h-14 shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-x-2 sm:gap-3 gap-y-2 px-3 sm:px-4 py-2 sm:py-0 border-b border-[#262c35] bg-[#101317]">
         <Wordmark />
         <div className="hidden sm:block h-7 w-px bg-[#262c35]" />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button data-testid="button-tools" aria-label="Choose Only CNCs tool" className="flex items-center gap-1.5 h-8 px-1 md:px-2.5 text-[12px] text-[#c4ced7] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors">
-              <span className="text-[#5f6c78]">Tools</span><span className="hidden md:inline"> / Vector Pattern Tool</span><ChevronDown className="h-3.5 w-3.5 text-[#5f6c78]" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64 rounded-[3px] border-[#262c35] bg-[#101317]">
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.14em] text-[#5f6c78]">Only CNCs tools</DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a data-testid="link-toolbox-home" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">CNC Toolbox</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Choose a CNC workflow</span>
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#262c35]" />
-            <DropdownMenuItem asChild>
-              <a data-testid="link-grid-generator" href="/grid-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Feed and Speed Grid Generator</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Quickly create a feeds and speeds test grid to help dial-in your settings</span>
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#262c35]" />
-            <DropdownMenuItem asChild>
-              <a data-testid="link-halftone" href="/halftone" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Halftone Generator</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Image to V-bit hole pattern</span>
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#262c35]" />
-            <DropdownMenuItem data-testid="link-vector-pattern" className="flex flex-col items-start gap-0.5">
-              <span className="text-[12.5px] text-[#00b9b3]">Vector Pattern Tool</span>
-              <span className="text-[10.5px] text-[#5f6c78]">Current tool</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#262c35]" />
-            <DropdownMenuItem asChild>
-              <a data-testid="link-spoilboard-generator" href="/spoilboard-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
-                <span className="text-[12.5px]">Spoilboard Generator</span>
-                <span className="text-[10.5px] text-[#5f6c78]">Plan strips, tracks and holes; export CAD/CAM vectors</span>
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <a
+            href="/"
+            data-testid="button-home"
+            aria-label="Toolbox home"
+            title="Back to CNC Toolbox home"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border border-transparent px-2 text-[12px] text-[#9aa6b2] transition-colors hover:border-[#262c35] hover:text-[#e3e9ee]"
+          >
+            <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Home</span>
+          </a>
+          <span className="h-4 w-px bg-[#262c35] shrink-0" aria-hidden="true" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button data-testid="button-tools" aria-label="Choose Only CNCs tool" className="flex items-center gap-1.5 h-8 px-1.5 sm:px-2.5 text-[12px] text-[#d6dee5] border border-transparent hover:border-[#262c35] rounded-[2px] transition-colors">
+                <span className="text-[#8b98a5]">Tools</span><span className="hidden md:inline">/ Vector Pattern Tool</span><ChevronDown className="h-3.5 w-3.5 text-[#8b98a5]" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72 rounded-[3px] border-[#262c35] bg-[#101317]">
+              <DropdownMenuLabel className="text-[10.5px] uppercase tracking-[0.14em] text-[#8b98a5]">Only CNCs tools</DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <a data-testid="link-toolbox-home" href="/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                  <span className="text-[12.5px]">CNC Toolbox</span>
+                  <span className="text-[11px] text-[#8b98a5]">Choose a CNC workflow</span>
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#262c35]" />
+              <DropdownMenuItem asChild>
+                <a data-testid="link-grid-generator" href="/grid-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[12.5px]">Feed and Speed Grid Generator</span>
+                    <span className="font-mono text-[10px] text-[#8b98a5]">G-code</span>
+                  </div>
+                  <span className="text-[11px] text-[#8b98a5]">Quickly create a feeds and speeds test grid to help dial-in your settings</span>
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#262c35]" />
+              <DropdownMenuItem asChild>
+                <a data-testid="link-halftone" href="/halftone" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[12.5px]">Halftone Generator</span>
+                    <span className="font-mono text-[10px] text-[#8b98a5]">SVG</span>
+                  </div>
+                  <span className="text-[11px] text-[#8b98a5]">Image to V-bit hole pattern</span>
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#262c35]" />
+              <DropdownMenuItem data-testid="link-vector-pattern" className="flex flex-col items-start gap-0.5">
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-medium text-[#00d2ca]">Vector Pattern Tool</span>
+                  <span className="font-mono text-[10px] text-[#00d2ca]">SVG</span>
+                </div>
+                <span className="text-[11px] text-[#8b98a5]">Current tool</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#262c35]" />
+              <DropdownMenuItem asChild>
+                <a data-testid="link-spoilboard-generator" href="/spoilboard-generator/" className="flex flex-col items-start gap-0.5 cursor-pointer">
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[12.5px]">Spoilboard Generator</span>
+                    <span className="font-mono text-[10px] text-[#8b98a5]">SVG</span>
+                  </div>
+                  <span className="text-[11px] text-[#8b98a5]">Plan strips, tracks and holes; export CAD/CAM vectors</span>
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <div className="ml-auto w-full sm:w-auto flex justify-end items-center gap-1.5 sm:gap-2">
+          <span
+            data-testid="status-draft-state"
+            className={cn(
+              'hidden xl:inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px]',
+              ed.storageError
+                ? 'border-[#e3a73b]/40 bg-[#e3a73b]/10 text-[#ecc98a]'
+                : 'border-[#262c35] bg-[#0b0e12] text-[#8a96a3]',
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', ed.storageError ? 'bg-[#e3a73b]' : 'bg-[#00b9b3]')} />
+            {ed.storageError ? 'Not autosaved' : 'Draft saved locally'}
+          </span>
           <div className="flex">
-            <button data-testid="button-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!ed.hist.past.length} onClick={ed.undo} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-l-[2px] text-[#8b98a5] hover:text-[#00b9b3] disabled:opacity-30"><Undo2 className="h-4 w-4" /></button>
-            <button data-testid="button-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!ed.hist.future.length} onClick={ed.redo} className="h-8 w-8 grid place-items-center border border-l-0 border-[#262c35] rounded-r-[2px] text-[#8b98a5] hover:text-[#00b9b3] disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
+            <button data-testid="button-undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!ed.hist.past.length} onClick={ed.undo} className="h-8 w-8 grid place-items-center border border-[#262c35] rounded-l-[2px] text-[#9aa6b2] hover:text-[#00b9b3] disabled:opacity-30"><Undo2 className="h-4 w-4" /></button>
+            <button data-testid="button-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!ed.hist.future.length} onClick={ed.redo} className="h-8 w-8 grid place-items-center border border-l-0 border-[#262c35] rounded-r-[2px] text-[#9aa6b2] hover:text-[#00b9b3] disabled:opacity-30"><Redo2 className="h-4 w-4" /></button>
           </div>
           <Segmented testId="toggle-unit" size="sm" value={unit} onChange={(u) => ed.actions.setDoc({ unit: u })} options={[{ value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }, { value: 'px', label: 'px' }]} />
-          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#8b98a5] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
+          <button data-testid="button-help" onClick={() => setHelp(true)} className="h-8 px-2 flex items-center justify-center gap-1.5 border border-[#262c35] rounded-[2px] text-[#9aa6b2] hover:text-[#00b9b3] hover:border-[#00b9b3]/50 transition-colors" aria-label="How to use">
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline text-[11.5px]">How to use</span>
           </button>
-          <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace (undoable)" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#8b98a5] hover:text-[#e3e9ee] disabled:opacity-30">
+          <button data-testid="button-new" onClick={ed.actions.clear} disabled={empty} title="Clear workspace and saved draft" className="hidden sm:flex h-8 px-2.5 items-center gap-1.5 border border-[#262c35] rounded-[2px] text-[12px] text-[#9aa6b2] hover:text-[#e3e9ee] disabled:opacity-30">
             <FilePlus2 className="h-3.5 w-3.5" /> New
           </button>
           <Btn testId="button-export" title="Export SVG" tone="solid" disabled={!ed.doc.objects.length} onClick={ed.actions.exportSvg}><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Export SVG</span></Btn>
@@ -287,13 +324,56 @@ export default function EditorPage() {
 
         {/* inspector */}
         <aside className="lg:w-[340px] shrink-0 lg:overflow-y-auto thin-scroll bg-[#101317] border-t lg:border-t-0 lg:border-l border-[#262c35] p-3 space-y-3">
-          <LayersPanel ed={ed} />
-          <AlignmentPanel ed={ed} />
-          <ObjectPanel ed={ed} />
-          <EffectPanel ed={ed} />
-          <CropPanel ed={ed} />
-          <DocumentPanel ed={ed} grid={grid} setGrid={setGrid} />
-          <p className="px-1 text-[10.5px] leading-snug text-[#5f6c78]" data-testid="text-memory-note">Work is kept in browser memory only. Export SVG before closing the tab.</p>
+          {ed.draftRestored && (
+            <div data-testid="status-draft-banner" role="status" className="rounded-[3px] border border-[#00b9b3]/35 bg-[#00b9b3]/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-[#c4ced7] flex items-start justify-between gap-2">
+              <span>Restored your saved Vector Pattern draft.</span>
+              <span className="flex shrink-0 gap-2">
+                <button type="button" onClick={ed.actions.clear} className="text-[#5fe0db] underline">Clear</button>
+                <button type="button" onClick={() => ed.setDraftRestored(false)} className="text-[#8b98a5] underline">Dismiss</button>
+              </span>
+            </div>
+          )}
+          {ed.storageError && (
+            <div role="status" className="rounded-[3px] border border-[#e3a73b]/40 bg-[#e3a73b]/[0.07] px-2.5 py-2 text-[11px] text-[#ecc98a]">
+              {ed.storageError}
+            </div>
+          )}
+
+          {empty ? (
+            <>
+              <Section title="Start a pattern" testId="panel-start">
+                <p className="text-[11.5px] leading-relaxed text-[#9aa6b2]">
+                  Draw a starting shape on the canvas, import an SVG or DXF, or open the example rosette.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Btn testId="button-inspector-draw-star" tone="solid" onClick={() => setTool('star')}><Star className="h-3.5 w-3.5" /> Draw star</Btn>
+                  <Btn testId="button-inspector-import" tone="teal" onClick={() => importInputRef.current?.click()}><FileUp className="h-3.5 w-3.5" /> Import</Btn>
+                </div>
+                <Btn testId="button-inspector-example" className="w-full" onClick={ed.actions.loadExample}><Sparkles className="h-3.5 w-3.5" /> Load example pattern</Btn>
+              </Section>
+              <DocumentPanel ed={ed} grid={grid} setGrid={setGrid} />
+            </>
+          ) : (
+            <>
+              <LayersPanel ed={ed} />
+              {ed.roots.length > 0 ? (
+                <>
+                  <ObjectPanel ed={ed} />
+                  <AlignmentPanel ed={ed} />
+                  {ed.roots.length === 1 && <EffectPanel ed={ed} />}
+                </>
+              ) : (
+                <div data-testid="hint-select-object" className="rounded-[3px] border border-[#262c35] bg-[#0d1216] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#9aa6b2]">
+                  Select a shape on the canvas or in Layers to edit its size, alignment, or repeat effect.
+                </div>
+              )}
+              <CropPanel ed={ed} />
+              <DocumentPanel ed={ed} grid={grid} setGrid={setGrid} />
+            </>
+          )}
+          <p className="px-1 text-[10.5px] leading-snug text-[#8b98a5]" data-testid="text-memory-note">
+            Drafts autosave in this browser. Export SVG to keep a permanent copy.
+          </p>
         </aside>
       </div>
       <HelpDialog open={help} onOpenChange={setHelp} />

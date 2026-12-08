@@ -176,7 +176,7 @@ export function GcodeReviewDialog({ open, onOpenChange, program, params, onDownl
               data-testid="button-confirm-download"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              Download .nc
+              Download G-code (.nc)
             </button>
           </div>
         </DialogFooter>

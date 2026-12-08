@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { commit, defaultEffect, emptyDocument, redo as redoH, undo as undoH, uid, type Document, type Effect, type History, type Primitive, type VectorObject } from '@/lib/model';
 import { bounds, cropObjects, evaluate, expandObjects, svgDocument, updatePrimitive } from '@/lib/geometry';
 import { alignObjects, type Alignment, type AlignmentTarget } from '@/lib/alignment';
@@ -9,13 +9,36 @@ import {
 
 export type Status = { tone: 'ok' | 'err' | 'warn' | 'info'; text: string; at: number };
 
+const DRAFT_KEY = 'only-cncs:vector-pattern-draft:v1';
 const msg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+function readSavedDocument(): { doc: Document | null; error: string | null } {
+  if (typeof window === 'undefined') return { doc: null, error: null };
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return { doc: null, error: null };
+    const parsed = JSON.parse(raw) as Document;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.objects) || !parsed.crop) {
+      return { doc: null, error: null };
+    }
+    if (![parsed.width, parsed.height].every(v => Number.isFinite(v) && v > 0 && v <= 100000)) return { doc: null, error: null };
+    if (![parsed.crop.x, parsed.crop.y, parsed.crop.diameter].every(Number.isFinite) || parsed.crop.diameter <= 0) return { doc: null, error: null };
+    evaluate(parsed.objects);
+    return { doc: parsed, error: null };
+  } catch {
+    return { doc: null, error: 'Browser storage is unavailable, so work cannot be autosaved.' };
+  }
+}
 
 export function useEditor() {
   const [hist, setHist] = useState<History>({ past: [], present: emptyDocument(), future: [] });
   const [draft, setDraft] = useState<Document | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [status, setStatus] = useState<Status>({ tone: 'info', text: 'Empty workspace. Draw a shape or load the example.', at: 0 });
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const draftLoadedRef = useRef(false);
   const draftRef = useRef<Document | null>(null);
   draftRef.current = draft;
 
@@ -23,6 +46,31 @@ export function useEditor() {
   const doc = draft ?? base;
   const sel = useMemo(() => selection.filter((id) => !!findObj(doc.objects, id)), [selection, doc.objects]);
   const roots = useMemo(() => rootSelection(doc.objects, sel), [doc.objects, sel]);
+
+  useEffect(() => {
+    if (draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    const { doc: saved, error } = readSavedDocument();
+    if (error) setStorageError(error);
+    if (saved) {
+      setHist({ past: [], present: saved, future: [] });
+      if (saved.objects.length > 0) {
+        setDraftRestored(true);
+        setStatus({ tone: 'info', text: `Restored saved draft (${saved.objects.length} top-level object${saved.objects.length === 1 ? '' : 's'}).`, at: Date.now() });
+      }
+    }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(base));
+      setStorageError(null);
+    } catch {
+      setStorageError('Browser storage is full or blocked — export SVG to keep your work.');
+    }
+  }, [draftReady, base]);
 
   const notify = useCallback((tone: Status['tone'], text: string) => setStatus({ tone, text, at: Date.now() }), []);
   const apply = useCallback((next: Document) => {
@@ -222,11 +270,15 @@ export function useEditor() {
         notify('err', msg(e, 'SVG export failed.'));
       }
     },
-    loadExample: () => { if (tryApply(() => ({ ...exampleDocument(), unit: base.unit }), 'Example loaded: petal rosette, stepped rim and spiral star. Undo to go back.')) setSelection([]); },
-    clear: () => { if (tryApply(() => ({ ...emptyDocument(), unit: base.unit }), 'Workspace cleared. Undo to restore.')) setSelection([]); },
+    loadExample: () => { setDraftRestored(false); if (tryApply(() => ({ ...exampleDocument(), unit: base.unit }), 'Example loaded: petal rosette, stepped rim and spiral star. Undo to go back.')) setSelection([]); },
+    clear: () => {
+      setDraftRestored(false);
+      if (tryApply(() => ({ ...emptyDocument(), unit: base.unit }), 'Workspace cleared. Undo to restore.')) setSelection([]);
+      try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    },
   };
 
-  return { hist, base, doc, draft, sel, roots, selection, setSelection, status, notify, apply, preview, cancelPreview, commitDraft, undo, redo, actions };
+  return { hist, base, doc, draft, sel, roots, selection, setSelection, status, notify, apply, preview, cancelPreview, commitDraft, undo, redo, actions, draftRestored, setDraftRestored, storageError };
 }
 
 export type EditorApi = ReturnType<typeof useEditor>;

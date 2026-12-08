@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { toDisplay, fromDisplay, type Config } from '@/lib/spoilboard/project';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 const fmt = (n: number) => (Number.isFinite(n) ? String(Number(n.toFixed(4))) : '');
 export const DraftValidityContext = createContext<((id: string, invalid: boolean) => void) | null>(null);
@@ -69,14 +70,34 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
   const canUp = !disabled && (maxD === undefined || Number(text) < maxD - 1e-10);
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-[11px] text-[#8a96a3] mb-1">{label}</label>
+      <div className="mb-1 flex items-center justify-between gap-1">
+        <label htmlFor={id} className="block text-[11.5px] text-[#9aa6b2]">{label}</label>
+        {limits && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={`${label} limits`}
+                title={`Valid range: ${limits}`}
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] text-[#6d7a87] hover:text-[#c4ced7]"
+              >
+                <Info className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" sideOffset={6} className="z-[70] w-56 rounded-[3px] border-[#323b46] bg-[#151b22] p-2.5 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
+              <p className="font-medium text-[#e8eef3]">{label}</p>
+              <p className="mt-0.5 text-[#9aa6b2]">Allowed range: {limits}</p>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
       <div className={`flex items-center rounded-[3px] border bg-[#0b0e12] ${error ? 'border-[#e5534b]' : 'border-[#262c35] focus-within:border-[#00b9b3]'}`}>
         <input
           id={id} data-testid={testId} type="number" step={step}
           min={positive ? Math.max(step, minD ?? step) : minD}
           max={maxD} disabled={disabled}
           value={text} onChange={e => commit(e.target.value)}
-          aria-invalid={!!error} aria-describedby={`${id}-h`}
+          aria-invalid={!!error} aria-describedby={error || hint ? `${id}-h` : undefined}
           className="spoilboard-number-input w-full min-w-0 bg-transparent px-2 py-1.5 font-mono text-[12.5px] text-[#e8eef3] outline-none disabled:opacity-40"
         />
         <span className="flex h-[30px] shrink-0 flex-col border-l border-[#262c35]">
@@ -89,11 +110,13 @@ export function NumField({ label, value, onChange, unit = 'mm', kind = 'length',
             <ChevronDown className="h-3 w-3" />
           </button>
         </span>
-        {suffix && <span className="pr-2 font-mono text-[10.5px] text-[#5f6c78]">{suffix}</span>}
+        {suffix && <span className="pr-2 font-mono text-[11px] text-[#7d8b9a]">{suffix}</span>}
       </div>
-      <p id={`${id}-h`} className={`mt-0.5 text-[10px] leading-snug ${error ? 'text-[#e5534b]' : 'text-[#5f6c78]'}`}>
-        {error ?? hint ?? (limits ? `Limit ${limits}` : '')}
-      </p>
+      {(error || hint) && (
+        <p id={`${id}-h`} className={`mt-1 text-[10.5px] leading-snug ${error ? 'text-[#e5534b]' : 'text-[#8a96a3]'}`}>
+          {error ?? hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -145,7 +168,7 @@ export function Section({ title, children, aside }: { title: string; children: R
   return (
     <section className="border-t border-[#1c2129] pt-3 mt-3 first:mt-0 first:border-0 first:pt-0">
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5f6c78]">{title}</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a96a3]">{title}</h3>
         {aside}
       </div>
       <div className="space-y-3">{children}</div>
@@ -153,7 +176,27 @@ export function Section({ title, children, aside }: { title: string; children: R
   );
 }
 
+export function InfoDisclosure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex min-h-6 items-center gap-1.5 text-left text-[11px] text-[#8a96a3] underline underline-offset-2 hover:text-[#5fe0db] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
+        >
+          <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className="z-[70] w-72 max-w-[calc(100vw-24px)] rounded-[3px] border-[#323b46] bg-[#151b22] p-3 text-[11.5px] leading-relaxed text-[#c4ced7] shadow-xl">
+        <p className="mb-1 text-[11px] font-semibold text-[#5fe0db]">{label}</p>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function Note({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'error' }) {
-  const c = tone === 'error' ? 'border-[#e5534b]/40 bg-[#e5534b]/[0.06] text-[#f0a29d]' : tone === 'warn' ? 'border-[#e3a73b]/40 bg-[#e3a73b]/[0.06] text-[#ecc98a]' : 'border-[#262c35] bg-[#0f1318] text-[#8a96a3]';
+  const c = tone === 'error' ? 'border-[#e5534b]/40 bg-[#e5534b]/[0.06] text-[#f0a29d]' : tone === 'warn' ? 'border-[#e3a73b]/40 bg-[#e3a73b]/[0.06] text-[#ecc98a]' : 'border-[#262c35] bg-[#0f1318] text-[#9aa6b2]';
   return <div className={`rounded-[3px] border px-2.5 py-2 text-[11px] leading-relaxed ${c}`}>{children}</div>;
 }

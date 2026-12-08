@@ -16,6 +16,7 @@ const digitsFor = (u: Unit) => (u === 'in' ? 4 : u === 'px' ? 2 : 3);
 const stepFor = (u: Unit) => (u === 'in' ? 0.01 : u === 'px' ? 1 : 0.1);
 const LIM = COORD_LIMIT;
 const CropShapeControl = Segmented<'circle' | 'rectangle'>;
+const RepeatModeControl = Segmented<'circular' | 'row' | 'custom'>;
 
 function useLen(unit: Unit) {
   return (label: string, mm: number, onMM: (v: number) => void, testId: string, opts?: { min?: number; max?: number }) => (
@@ -223,11 +224,23 @@ export function ObjectPanel({ ed }: { ed: EditorApi }) {
 
 /* ---------------- Repeat effect ---------------- */
 const ORIGIN_LABELS = ['Top left', 'Top', 'Top right', 'Left', 'Centre', 'Right', 'Bottom left', 'Bottom', 'Bottom right'];
+type RepeatPreset = 'circular' | 'row' | 'custom';
+
+function inferRepeatPreset(e: NonNullable<VectorObject['effect']>): RepeatPreset {
+  const scaledOrReflected = Math.abs(e.scaleX - 100) > 1e-6 || Math.abs(e.scaleY - 100) > 1e-6 || e.reflectX || e.reflectY;
+  if (scaledOrReflected) return 'custom';
+  const moved = Math.abs(e.moveX) > 1e-6 || Math.abs(e.moveY) > 1e-6;
+  const rotated = Math.abs(e.angle) > 1e-6;
+  if (moved && !rotated) return 'row';
+  if (!moved) return 'circular';
+  return 'custom';
+}
 
 export function EffectPanel({ ed }: { ed: EditorApi }) {
   const unit = ed.doc.unit;
   const len = useLen(unit);
   const [linkScale, setLinkScale] = useState(true);
+  const [modeById, setModeById] = useState<Record<string, RepeatPreset>>({});
   const o = ed.roots.length === 1 ? findObj(ed.doc.objects, ed.roots[0]) : undefined;
   const overlap = useMemo(() => o ? findRepeatOverlap(o) : null, [o]);
   if (!o) {
@@ -246,23 +259,89 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
     );
   }
   const e = o.effect;
+  const preset: RepeatPreset = modeById[o.id] ?? inferRepeatPreset(e);
   const set = (patch: Partial<typeof e>) => ed.actions.setEffect(o.id, patch);
   const prev = (patch: Partial<typeof e>) => ed.actions.previewEffect(o.id, patch);
   const pct = (v: number) => Math.max(0.01, Math.min(1000, v));
+  let sourceBounds: ReturnType<typeof bounds> | null = null;
   let pb: { x: number; y: number } | null = null;
-  try { const b = bounds([{ ...o, effect: undefined }]); pb = { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } catch { pb = null; }
+  try {
+    sourceBounds = bounds([{ ...o, effect: undefined }]);
+    pb = { x: sourceBounds.x + sourceBounds.width / 2, y: sourceBounds.y + sourceBounds.height / 2 };
+  } catch {
+    sourceBounds = null;
+    pb = null;
+  }
+
+  const switchPreset = (next: RepeatPreset) => {
+    setModeById((m) => ({ ...m, [o.id]: next }));
+    if (next === 'circular') {
+      const copies = Math.max(1, e.copies);
+      const angle = Math.abs(e.angle) > 1e-6 ? e.angle : +(360 / (copies + 1)).toFixed(4);
+      set({
+        copies,
+        angle,
+        moveX: 0,
+        moveY: 0,
+        scaleX: 100,
+        scaleY: 100,
+        reflectX: false,
+        reflectY: false,
+      });
+    } else if (next === 'row') {
+      const copies = Math.max(1, e.copies);
+      const defaultStep = sourceBounds && sourceBounds.width > 0.1 ? +(sourceBounds.width * 1.25).toFixed(3) : 10;
+      const hasMove = Math.abs(e.moveX) > 1e-6 || Math.abs(e.moveY) > 1e-6;
+      set({
+        copies,
+        angle: 0,
+        moveX: hasMove ? e.moveX : defaultStep,
+        moveY: hasMove ? e.moveY : 0,
+        scaleX: 100,
+        scaleY: 100,
+        reflectX: false,
+        reflectY: false,
+        customPivot: null,
+      });
+    }
+  };
+
+  const fitFullCircle = () => {
+    const copies = Math.max(1, e.copies);
+    const evenAngle = +(360 / (copies + 1)).toFixed(4);
+    set({
+      copies,
+      angle: evenAngle,
+      moveX: 0,
+      moveY: 0,
+      scaleX: 100,
+      scaleY: 100,
+      reflectX: false,
+      reflectY: false,
+    });
+  };
 
   return (
     <Section
       title="Repeat effect"
       testId="panel-effect"
       aside={
-        <button type="button" data-testid="button-remove-effect" onClick={() => ed.actions.removeEffect(o.id)} className="flex items-center gap-1 text-[10.5px] text-[#7d8b9a] hover:text-[#ef6a5e]">
+        <button type="button" data-testid="button-remove-effect" onClick={() => ed.actions.removeEffect(o.id)} className="flex items-center gap-1 text-[11px] text-[#9aa6b2] hover:text-[#ef6a5e]">
           <X className="h-3 w-3" /> Remove
         </button>
       }
     >
       <Toggle label="Show copies" checked={e.visible} onChange={(v) => set({ visible: v })} testId="toggle-effect-visible" />
+      <RepeatModeControl
+        testId="toggle-repeat-mode"
+        value={preset}
+        onChange={switchPreset}
+        options={[
+          { value: 'circular', label: 'Circular' },
+          { value: 'row', label: 'Row' },
+          { value: 'custom', label: 'Custom' },
+        ]}
+      />
       <div className="grid grid-cols-[1fr_88px] gap-2 items-end">
         <SliderField label="Copies" value={e.copies} min={0} max={MAX_COPIES} step={1} display={`${e.copies} + source`} testId="effect-copies" onPreview={(v) => prev({ copies: Math.round(v) })} onCommit={ed.commitDraft} />
         <NumField label="Exact" value={e.copies} integer min={0} max={MAX_COPIES} step={1} digits={0} onCommit={(v) => set({ copies: v })} testId="input-effect-copies" />
@@ -287,57 +366,86 @@ export function EffectPanel({ ed }: { ed: EditorApi }) {
           </button>
         </div>
       )}
-      <div className="grid grid-cols-[1fr_88px] gap-2 items-end">
-        <SliderField label="Angle per copy" value={Math.max(-180, Math.min(180, e.angle))} min={-180} max={180} step={0.5} display={`${+e.angle.toFixed(3)}°`} testId="effect-angle" onPreview={(v) => prev({ angle: v })} onCommit={ed.commitDraft} />
-        <NumField label="Exact" value={e.angle} min={-3600} max={3600} step={0.1} suffix="°" onCommit={(v) => set({ angle: v })} testId="input-effect-angle" />
-      </div>
-      <div className="flex items-end gap-1">
-        <div className="grid grid-cols-2 gap-2 flex-1">
-          <NumField label="Scale X" value={e.scaleX} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleX: pct(v) })} testId="input-effect-scale-x" />
-          <NumField label="Scale Y" value={e.scaleY} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleY: pct(v) })} testId="input-effect-scale-y" />
-        </div>
-        <button type="button" data-testid="button-link-scale" aria-label="Link scale" onClick={() => setLinkScale(!linkScale)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-[2px]', linkScale ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
-          {linkScale ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />}
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {len('Move X', e.moveX, (v) => set({ moveX: v }), 'input-effect-move-x')}
-        {len('Move Y', e.moveY, (v) => set({ moveY: v }), 'input-effect-move-y')}
-      </div>
-      <div className="grid grid-cols-[auto_1fr] gap-3 items-start">
-        <div>
-          <span className="block text-[11px] text-[#7d8b9a] mb-1">Pivot</span>
-          <div className="grid grid-cols-3 gap-[3px] p-[3px] border border-[#262c35] bg-[#0b1014] rounded-[2px] w-[66px]">
-            {ORIGIN_LABELS.map((l, i) => {
-              const on = !e.customPivot && e.origin === i;
-              return (
-                <button key={i} type="button" title={l} aria-label={`Pivot ${l}`} data-testid={`button-origin-${i}`} onClick={() => set({ origin: i, customPivot: null })}
-                  className={cn('h-[18px] grid place-items-center rounded-[1px]', on ? 'bg-[#00b9b3]' : 'hover:bg-white/[0.06]')}>
-                  <span className={cn('h-1.5 w-1.5 rounded-full', on ? 'bg-[#04201f]' : 'bg-[#3c4753]')} />
-                </button>
-              );
-            })}
+
+      {(preset === 'circular' || preset === 'custom') && (
+        <>
+          <div className="grid grid-cols-[1fr_88px] gap-2 items-end">
+            <SliderField label="Angle per copy" value={Math.max(-180, Math.min(180, e.angle))} min={-180} max={180} step={0.5} display={`${+e.angle.toFixed(3)}°`} testId="effect-angle" onPreview={(v) => prev({ angle: v })} onCommit={ed.commitDraft} />
+            <NumField label="Exact" value={e.angle} min={-3600} max={3600} step={0.1} suffix="°" onCommit={(v) => set({ angle: v })} testId="input-effect-angle" />
           </div>
-        </div>
-        <div className="space-y-2">
-          <Toggle label="Custom pivot" checked={!!e.customPivot} testId="toggle-custom-pivot"
-            onChange={(v) => set({ customPivot: v ? (pb ?? { x: ed.doc.crop.x, y: ed.doc.crop.y }) : null })} />
-          {e.customPivot && <Hint label="Custom pivot notes">Fixed document coordinates; source edits do not move this pivot. Alignment moves the complete pattern and its pivot together.</Hint>}
-          {e.customPivot && (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                {len('Pivot X', e.customPivot.x, (v) => set({ customPivot: { ...e.customPivot!, x: v } }), 'input-pivot-x')}
-                {len('Pivot Y', e.customPivot.y, (v) => set({ customPivot: { ...e.customPivot!, y: v } }), 'input-pivot-y')}
-              </div>
-              <button type="button" data-testid="button-pivot-to-guide" onClick={() => set({ customPivot: { x: ed.doc.crop.x, y: ed.doc.crop.y } })} className="text-[11px] text-[#00d2ca] underline underline-offset-2">Use circle guide centre</button>
-            </>
+          {preset === 'circular' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn testId="button-fit-full-circle" tone="teal" className="flex-1" onClick={fitFullCircle}>
+                <RotateCw className="h-3.5 w-3.5" /> Fit full circle ({+(360 / (Math.max(1, e.copies) + 1)).toFixed(2)}°)
+              </Btn>
+              <button
+                type="button"
+                data-testid="button-pivot-to-guide"
+                onClick={() => set({ customPivot: { x: ed.doc.crop.x, y: ed.doc.crop.y } })}
+                className="text-[11px] text-[#00d2ca] underline underline-offset-2"
+              >
+                Pivot at guide centre
+              </button>
+            </div>
           )}
+        </>
+      )}
+
+      {(preset === 'row' || preset === 'custom') && (
+        <div className="grid grid-cols-2 gap-2">
+          {len(preset === 'row' ? 'Step X' : 'Move X', e.moveX, (v) => set({ moveX: v }), 'input-effect-move-x')}
+          {len(preset === 'row' ? 'Step Y' : 'Move Y', e.moveY, (v) => set({ moveY: v }), 'input-effect-move-y')}
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <ReflectBtn on={e.reflectX} onClick={() => set({ reflectX: !e.reflectX })} testId="toggle-reflect-x"><FlipHorizontal2 className="h-3.5 w-3.5" /> Reflect X</ReflectBtn>
-        <ReflectBtn on={e.reflectY} onClick={() => set({ reflectY: !e.reflectY })} testId="toggle-reflect-y"><FlipVertical2 className="h-3.5 w-3.5" /> Reflect Y</ReflectBtn>
-      </div>
+      )}
+
+      {preset === 'custom' && (
+        <>
+          <div className="flex items-end gap-1">
+            <div className="grid grid-cols-2 gap-2 flex-1">
+              <NumField label="Scale X" value={e.scaleX} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleX: pct(v) })} testId="input-effect-scale-x" />
+              <NumField label="Scale Y" value={e.scaleY} suffix="%" step={1} min={0.01} max={1000} onCommit={(v) => set(linkScale ? { scaleX: pct(v), scaleY: pct(v) } : { scaleY: pct(v) })} testId="input-effect-scale-y" />
+            </div>
+            <button type="button" data-testid="button-link-scale" aria-label="Link scale" onClick={() => setLinkScale(!linkScale)} className={cn('h-8 w-8 shrink-0 grid place-items-center border rounded-[2px]', linkScale ? 'border-[#00b9b3]/60 text-[#00b9b3]' : 'border-[#262c35] text-[#56636f]')}>
+              {linkScale ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+          <div className="grid grid-cols-[auto_1fr] gap-3 items-start">
+            <div>
+              <span className="block text-[11px] text-[#9aa6b2] mb-1">Pivot</span>
+              <div className="grid grid-cols-3 gap-[3px] p-[3px] border border-[#262c35] bg-[#0b1014] rounded-[2px] w-[66px]">
+                {ORIGIN_LABELS.map((l, i) => {
+                  const on = !e.customPivot && e.origin === i;
+                  return (
+                    <button key={i} type="button" title={l} aria-label={`Pivot ${l}`} data-testid={`button-origin-${i}`} onClick={() => set({ origin: i, customPivot: null })}
+                      className={cn('h-[18px] grid place-items-center rounded-[1px]', on ? 'bg-[#00b9b3]' : 'hover:bg-white/[0.06]')}>
+                      <span className={cn('h-1.5 w-1.5 rounded-full', on ? 'bg-[#04201f]' : 'bg-[#3c4753]')} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Toggle label="Custom pivot" checked={!!e.customPivot} testId="toggle-custom-pivot"
+                onChange={(v) => set({ customPivot: v ? (pb ?? { x: ed.doc.crop.x, y: ed.doc.crop.y }) : null })} />
+              {e.customPivot && <Hint label="Custom pivot notes">Fixed document coordinates; source edits do not move this pivot. Alignment moves the complete pattern and its pivot together.</Hint>}
+              {e.customPivot && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    {len('Pivot X', e.customPivot.x, (v) => set({ customPivot: { ...e.customPivot!, x: v } }), 'input-pivot-x')}
+                    {len('Pivot Y', e.customPivot.y, (v) => set({ customPivot: { ...e.customPivot!, y: v } }), 'input-pivot-y')}
+                  </div>
+                  <button type="button" data-testid="button-pivot-to-guide" onClick={() => set({ customPivot: { x: ed.doc.crop.x, y: ed.doc.crop.y } })} className="text-[11px] text-[#00d2ca] underline underline-offset-2">Use circle guide centre</button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <ReflectBtn on={e.reflectX} onClick={() => set({ reflectX: !e.reflectX })} testId="toggle-reflect-x"><FlipHorizontal2 className="h-3.5 w-3.5" /> Reflect X</ReflectBtn>
+            <ReflectBtn on={e.reflectY} onClick={() => set({ reflectY: !e.reflectY })} testId="toggle-reflect-y"><FlipVertical2 className="h-3.5 w-3.5" /> Reflect Y</ReflectBtn>
+          </div>
+        </>
+      )}
+
       <div className="flex gap-2">
         <Btn testId="button-reset-effect" className="flex-1" onClick={() => set({ ...defaultEffect() })}>Reset values</Btn>
         <Btn testId="button-expand" tone="teal" className="flex-1" onClick={ed.actions.expand}>Expand once</Btn>

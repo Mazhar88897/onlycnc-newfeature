@@ -32,7 +32,9 @@ export function SpoilboardPreview({ g, stale, machined, vertical }: { g: Geometr
           <button type="button" data-testid="button-camera-top" className={btn(view === 'top')} onClick={() => { setView('top'); setNonce(n => n + 1); }}><Grid2x2 className="h-3.5 w-3.5" />Top</button>
           <button type="button" data-testid="button-camera-reset" className={btn(false)} onClick={() => { setView('persp'); setNonce(n => n + 1); }}><RotateCcw className="h-3.5 w-3.5" />Reset</button>
         </>}
-        <span className="ml-auto hidden font-mono text-[10px] text-[#5f6c78] md:inline">drag orbit · scroll zoom · right-drag pan</span>
+        {show3d && (
+          <span className="ml-auto hidden font-mono text-[10.5px] text-[#8a96a3] md:inline">drag orbit · scroll zoom · right-drag pan</span>
+        )}
       </div>
       <div className="relative min-h-0 flex-1 workspace-grid">
         {show3d ? (
@@ -50,10 +52,10 @@ export function SpoilboardPreview({ g, stale, machined, vertical }: { g: Geometr
           {failure && <div data-testid="status-preview-fallback" className="pointer-events-auto rounded-[2px] border border-[#e5534b]/40 bg-[#160d0c]/90 px-2 py-1 text-[11px] text-[#f0a29d]">{failure}</div>}
         </div>
         <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap items-end justify-between gap-2">
-          <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-[2px] bg-[#0b0e12]/85 px-2 py-1 font-mono text-[10px] text-[#8a96a3]">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-[2px] bg-[#0b0e12]/85 px-2 py-1 font-mono text-[10.5px] text-[#9aa6b2]">
             <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#00e0d8]" />origin</span>
-            <span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-[#ff5a4f]" />conflict ({conflicts.size})</span>
-            <span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-dashed border-[#8a96a3]" />excluded ({g.activeExclusions.length})</span>
+            {conflicts.size > 0 && <span className="text-[#f0a29d]"><i className="mr-1 inline-block h-2 w-2 rounded-full border border-[#ff5a4f]" />conflict ({conflicts.size})</span>}
+            {g.activeExclusions.length > 0 && <span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-dashed border-[#8a96a3]" />excluded ({g.activeExclusions.length})</span>}
             {g.surfacing && <span><i className="mr-1 inline-block h-0 w-3 border-t border-dashed border-[#00b9b3] align-middle" />surfacing</span>}
           </div>
           <details className="pointer-events-auto relative max-w-xs">

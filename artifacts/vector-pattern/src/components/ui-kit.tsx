@@ -20,9 +20,9 @@ export function Section({ title, children, aside, testId, collapsible = false }:
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
           >
             <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform', open && 'rotate-90')} />
-            <span className="truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</span>
+            <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</span>
           </button>
-        ) : <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#7d8b9a]">{title}</h2>}
+        ) : <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9aa6b2]">{title}</h2>}
         {aside}
       </header>
       {(!collapsible || open) && <div id={contentId} className="p-3 space-y-3">{children}</div>}
@@ -60,7 +60,7 @@ export function NumField({
   };
   return (
     <label className={cn('block min-w-0', disabled && 'opacity-40')}>
-      <span className="block text-[11px] text-[#7d8b9a] mb-1 truncate">{label}</span>
+      <span className="block text-[11.5px] text-[#9aa6b2] mb-1 truncate">{label}</span>
       <div className={cn('flex items-center h-8 border bg-[#0b1014] rounded-[2px] transition-colors', bad ? 'border-[#f0b04a]' : 'border-[#262c35] focus-within:border-[#00b9b3]')}>
         <input
           data-testid={testId}
@@ -194,12 +194,19 @@ export function Btn({ children, onClick, disabled, testId, tone = 'ghost', class
 
 export function Wordmark() {
   return (
-    <img
-      src={onlyCncsLogo}
-      alt="Only CNCs — Making CNC Easy"
-      data-testid="text-wordmark"
-      className="h-10 sm:h-11 w-auto shrink-0 select-none object-contain"
-    />
+    <a
+      href="/"
+      aria-label="Only CNCs toolbox home"
+      data-testid="link-brand-home"
+      className="flex shrink-0 items-center rounded-[2px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00b9b3]"
+    >
+      <img
+        src={onlyCncsLogo}
+        alt="Only CNCs — Making CNC Easy"
+        data-testid="text-wordmark"
+        className="h-9 sm:h-10 w-auto shrink-0 select-none object-contain"
+      />
+    </a>
   );
 }
 

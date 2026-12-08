@@ -1,7 +1,7 @@
 import type { Config } from '@/lib/spoilboard/project';
 import type { Geometry } from '@/lib/spoilboard/geometry';
 import { CAM_NOTICE } from '@/lib/spoilboard/svg';
-import { NumField, Seg, Toggle, Section, Note } from './fields';
+import { InfoDisclosure, NumField, Seg, Toggle, Section, Note } from './fields';
 import { OriginArt } from './illustrations';
 
 export interface StageProps { c: Config; update: (fn: (d: Config) => void) => void; g: Geometry }
@@ -13,22 +13,20 @@ export function BoardStage({ c, update }: StageProps) {
   const d = (mm: number) => r(u === 'in' ? mm / 25.4 : mm);
   return (
     <div>
-      <Section title="Stock">
+      <Section title="Stock" aside={<InfoDisclosure label="Units & storage">Values are stored in millimetres; inches only change what you see and the exported file units.</InfoDisclosure>}>
         <Seg label="Display units" value={c.unit} testId="seg-unit" onChange={v => update(x => { x.unit = v; })}
           options={[{ value: 'mm', label: 'Millimetres' }, { value: 'in', label: 'Inches' }]} />
         <div className="grid grid-cols-2 gap-2.5">
           <NumField label="Board width (X)" testId="input-board-width" unit={u} positive max={10000} value={c.board.width} onChange={n => update(x => { x.board.width = n; })} />
           <NumField label="Board height (Y)" testId="input-board-height" unit={u} positive max={10000} value={c.board.height} onChange={n => update(x => { x.board.height = n; })} />
         </div>
-        <p className="text-[10.5px] text-[#5f6c78]">Values are stored in millimetres; inches only change what you see and the exported file units.</p>
       </Section>
-      <Section title="Work origin">
+      <Section title="Work origin" aside={<InfoDisclosure label="Origin & axes">Corner distances run inwards. Export axes stay +X right and +Y up, so top/right origins give negative coordinates inside the board. The dog-hole L always uses physical bottom-left.</InfoDisclosure>}>
         <div className="flex items-start gap-3">
           <OriginArt origin={c.board.origin} />
           <Seg label="Origin corner for exports" value={c.board.origin} testId="seg-origin" onChange={v => update(x => { x.board.origin = v; })}
             options={[{ value: 'top-left', label: 'Top left' }, { value: 'top-right', label: 'Top right' }, { value: 'bottom-left', label: 'Bottom left' }, { value: 'bottom-right', label: 'Bottom right' }]} />
         </div>
-        <p className="text-[10.5px] text-[#5f6c78]">Corner distances run inwards. Export axes stay +X right and +Y up, so top/right origins give negative coordinates inside the board. The dog-hole L always uses physical bottom-left.</p>
       </Section>
       <Section title="Surfacing pass">
         <Toggle label="Include surfacing boundary" testId="toggle-surfacing" checked={c.board.surfacing} onChange={v => update(x => { x.board.surfacing = v; })}
