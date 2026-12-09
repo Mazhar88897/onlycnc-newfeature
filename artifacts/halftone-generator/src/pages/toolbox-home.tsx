@@ -1,6 +1,50 @@
-import { ArrowDownRight, ArrowUpRight, CircleDot, Grid2X2, MoveUpRight, ScanLine } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CircleDot, Grid2X2, MoveUpRight, ScanLine } from "lucide-react";
 import onlyCncsLogo from "../assets/grid-generator-logo.webp";
+import heroGridImg from "../assets/hero-grid-generator.png";
+import heroHalftoneImg from "../assets/hero-halftone-generator.png";
+import heroVectorImg from "../assets/hero-vector-pattern.png";
+import heroSpoilboardImg from "../assets/hero-spoilboard-generator.png";
 import "./toolbox-home.css";
+
+const heroSlides = [
+  {
+    number: "01",
+    title: "Feeds and speeds grid generator",
+    subtitle: "Test grids to help dial in your settings",
+    image: heroGridImg,
+    alt: "3D preview of a feeds and speeds CNC test grid with toolpath lines",
+    href: "/grid-generator/",
+    output: "G-code",
+  },
+  {
+    number: "02",
+    title: "Halftone dot generator",
+    subtitle: "Convert any image into a dot pattern for machining",
+    image: heroHalftoneImg,
+    alt: "Halftone dot pattern portrait ready for CNC V-carving",
+    href: "/halftone",
+    output: "SVG",
+  },
+  {
+    number: "03",
+    title: "Vector patterns made easy",
+    subtitle: "Turn any line or shape into a repeatable pattern for carving",
+    image: heroVectorImg,
+    alt: "Circular repeating vector rosette pattern on a 30 mm work area",
+    href: "/vector-pattern/",
+    output: "SVG",
+  },
+  {
+    number: "04",
+    title: "Spoilboard Generator",
+    subtitle: "Easily create customisable spoilboard designs in seconds",
+    image: heroSpoilboardImg,
+    alt: "3D preview of a slatted CNC spoilboard with T-tracks and mounting holes",
+    href: "/spoilboard-generator/",
+    output: "SVG",
+  },
+];
 
 const mountainShape = "M14 108 47 63 61 81 94 18 128 81 143 56 174 108Z";
 const toneSpot = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) =>
@@ -125,6 +169,23 @@ function PatternGraphic({ kind }: { kind: string }) {
 }
 
 export default function ToolboxHome() {
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  const currentSlide = heroSlides[activeSlide]!;
+  const stepSlide = (delta: number) =>
+    setActiveSlide((prev) => (prev + delta + heroSlides.length) % heroSlides.length);
+
   return (
     <main className="toolbox-home">
       <header className="toolbox-header">
@@ -153,18 +214,83 @@ export default function ToolboxHome() {
           </nav>
           <a className="hero-jump" href="#workflows"><span>COMPARE ALL WORKFLOWS</span><ArrowDownRight size={16} strokeWidth={1.7} /></a>
         </div>
-        <div className="hero-graphic" aria-hidden="true">
-          <div className="hero-graphic-top"><span>OC / FIELD SYSTEMS</span><span>01—04</span></div>
-          <div className="hero-machining">
-            <div className="machine-ring ring-a" /><div className="machine-ring ring-b" /><div className="machine-ring ring-c" />
-            <div className="machine-cross cross-x" /><div className="machine-cross cross-y" />
-            <div className="machine-center"><span /></div>
-            <div className="machine-coordinate coord-a">X 000.00</div>
-            <div className="machine-coordinate coord-b">Y 000.00</div>
-            <div className="machine-coordinate coord-c">Z 012.70</div>
-            <div className="toolbit"><i /><b /></div>
+        <div
+          className="hero-graphic hero-slider"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="CNC tool showcase"
+          data-testid="hero-slider"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
+          <div className="hero-slider-stage">
+            {heroSlides.map((slide, index) => (
+              <img
+                key={slide.number}
+                src={slide.image}
+                alt={slide.alt}
+                className={`hero-slide-image${index === activeSlide ? " is-active" : ""}`}
+                aria-hidden={index !== activeSlide}
+              />
+            ))}
+            <div className="hero-slide-scrim" aria-hidden="true" />
           </div>
-          <div className="hero-graphic-bottom"><span>WORK AREA / 300 × 300 MM</span><span className="live-mark"><i /> READY</span></div>
+
+          <div className="hero-slider-top">
+            <div className="hero-slide-meta">
+              <span className="hero-slide-count">{currentSlide.number} / 0{heroSlides.length}</span>
+              <span className="hero-slide-output">{currentSlide.output}</span>
+            </div>
+            <div className="hero-slider-arrows">
+              <button
+                type="button"
+                className="hero-slider-btn"
+                data-testid="hero-slide-prev"
+                aria-label="Previous tool preview"
+                onClick={() => stepSlide(-1)}
+              >
+                <ChevronLeft size={15} strokeWidth={1.9} />
+              </button>
+              <button
+                type="button"
+                className="hero-slider-btn"
+                data-testid="hero-slide-next"
+                aria-label="Next tool preview"
+                onClick={() => stepSlide(1)}
+              >
+                <ChevronRight size={15} strokeWidth={1.9} />
+              </button>
+            </div>
+          </div>
+
+          <div className="hero-slider-overlay">
+            <div className="hero-slide-text">
+              <h2 className="hero-slide-title" data-testid="hero-slide-title">{currentSlide.title}</h2>
+              <p className="hero-slide-subtitle" data-testid="hero-slide-subtitle">{currentSlide.subtitle}</p>
+            </div>
+            <div className="hero-slider-footer">
+              <div className="hero-slider-dots" role="tablist" aria-label="Choose a tool preview">
+                {heroSlides.map((slide, index) => (
+                  <button
+                    key={slide.number}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === activeSlide}
+                    aria-label={`Show ${slide.title}`}
+                    data-testid={`hero-slide-dot-${index}`}
+                    className={`hero-slider-dot${index === activeSlide ? " is-active" : ""}`}
+                    onClick={() => setActiveSlide(index)}
+                  />
+                ))}
+              </div>
+              <a href={currentSlide.href} className="hero-slide-cta" data-testid="hero-slide-link">
+                <span>Open tool</span>
+                <ArrowUpRight size={13} strokeWidth={1.9} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
         </div>
         <div className="hero-index">01 <span>—</span> 04</div>
       </section>
