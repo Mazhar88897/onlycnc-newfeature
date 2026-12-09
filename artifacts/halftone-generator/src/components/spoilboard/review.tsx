@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Download, RotateCcw, Pencil, FileDown } from 'lucide-react';
 import { STAGES, toDisplay, type Config } from '@/lib/spoilboard/project';
 import type { Geometry } from '@/lib/spoilboard/geometry';
+import { createSpoilboardDxf } from '@/lib/spoilboard/dxf';
 import { OPERATIONS, CAM_NOTICE, createSpoilboardSvg, type Operation } from '@/lib/spoilboard/svg';
 import { Section, Note } from './fields';
 import { IssueList } from './issues';
@@ -37,6 +38,11 @@ export function ReviewStage({ c, g, update, onEdit, onExclude, autoSpacing }: { 
   const exportSvg = (op?: Operation) => {
     setErr(null);
     try { download(`spoilboard-${op ?? 'all'}.svg`, createSpoilboardSvg(c, op), 'image/svg+xml'); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Export failed.'); }
+  };
+  const exportDxf = () => {
+    setErr(null);
+    try { download('spoilboard-all-layers.dxf', createSpoilboardDxf(c), 'application/dxf'); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Export failed.'); }
   };
   const restore = (ids: string[]) => update(x => { x.exclusions = x.exclusions.filter(e => !ids.includes(e)); });
@@ -91,10 +97,15 @@ export function ReviewStage({ c, g, update, onEdit, onExclude, autoSpacing }: { 
           </Note>
         )}
       </Section>
-      <Section title="Export SVG geometry">
+      <Section title="Export for CAD/CAM">
+        <button type="button" data-testid="button-export-dxf" disabled={blocked || !hasOperations} onClick={exportDxf}
+          className="flex w-full items-center justify-center gap-2 rounded-[3px] border border-[#00b9b3]/60 bg-[#00b9b3]/10 px-3 py-2 text-[12.5px] font-semibold text-[#5fe0db] hover:bg-[#00b9b3]/15 disabled:cursor-not-allowed disabled:border-[#262c35] disabled:bg-[#1c2129] disabled:text-[#5f6c78]">
+          <Download className="h-4 w-4" /> All operations, named DXF layers
+        </button>
+        <p className="text-[10.5px] text-[#8a96a3]">DXF contains one named layer per operation. Coordinates use the selected origin and units; choose the matching units if your CAD/CAM import dialog asks.</p>
         <button type="button" data-testid="button-export-all" disabled={blocked || !hasOperations} onClick={() => exportSvg()}
           className="flex w-full items-center justify-center gap-2 rounded-[3px] bg-[#00b9b3] px-3 py-2 text-[12.5px] font-semibold text-[#06201f] hover:bg-[#19cbc5] disabled:cursor-not-allowed disabled:bg-[#1c2129] disabled:text-[#5f6c78]">
-          <Download className="h-4 w-4" /> All operations, one file
+          <Download className="h-4 w-4" /> All operations, one SVG file
         </button>
         <ul className="space-y-1">
           {OPERATIONS.map(op => (

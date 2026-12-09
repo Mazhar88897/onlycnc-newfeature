@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_CONFIG, fromDisplay, toDisplay, parseProject, serializeProject, type Config } from '../src/lib/spoilboard/project.ts';
 import { generateGeometry, fromCorner, originPoint, circleHitsRect } from '../src/lib/spoilboard/geometry.ts';
 import { autoSpaceInsertDogHoles, hasInsertDogOverlap } from '../src/lib/spoilboard/auto-spacing.ts';
+import { createSpoilboardDxf, DXF_LAYER_NAMES } from '../src/lib/spoilboard/dxf.ts';
 import { createSpoilboardSvg, OPERATIONS } from '../src/lib/spoilboard/svg.ts';
 
 const config = (): Config => structuredClone(DEFAULT_CONFIG);
@@ -441,6 +442,46 @@ test('all operation SVGs share physical extent, origin registration and explicit
     assert.doesNotMatch(grouped, /<(text|image|mesh|path)\b|id="board"/);
     assert.match(grouped, /No G-code, cutter compensation or machining depths/);
     assert.equal((grouped.match(/<circle /g) ?? []).length, 5);
+  }
+});
+
+test('combined DXF exports operation layers, correct units, origin coordinates and geometry', () => {
+  for (const origin of origins) for (const unit of ['mm', 'in'] as const) {
+    const c = config();
+    c.board.origin = origin;
+    c.unit = unit;
+    c.board.surfacing = true;
+    c.tracks = { ...c.tracks, enabled: true, count: 2, construction: 'machined' };
+    c.inserts.enabled = true;
+    c.inserts.recess = true;
+    c.inserts.layout.scope = 'strip';
+    c.inserts.layout.nx = 1;
+    c.inserts.layout.ny = 2;
+    c.dogs.enabled = true;
+    c.dogs.pattern = 'grid';
+    c.dogs.layout = { ...c.dogs.layout, scope: 'strip', nx: 1, ny: 1 };
+    c.grid.enabled = true;
+    c.grid.scope = 'strip';
+    noErrors(c);
+
+    const dxf = createSpoilboardDxf(c);
+    assert.match(dxf, /0\nSECTION\n2\nHEADER/);
+    assert.match(dxf, new RegExp(`9\\n\\$INSUNITS\\n70\\n${unit === 'in' ? 1 : 4}`));
+    assert.match(dxf, /9\n\$ACADVER\n1\nAC1015/);
+    for (const operation of OPERATIONS) {
+      const name = DXF_LAYER_NAMES[operation];
+      assert.match(dxf, new RegExp(`0\\nLAYER\\n2\\n${name}\\n70\\n0\\n62\\n\\d+\\n6\\nCONTINUOUS`));
+      assert.match(dxf, new RegExp(`0\\n(?:CIRCLE|POLYLINE|LINE)\\n8\\n${name}\\n`));
+    }
+    assert.match(dxf, /0\nEOF\n?$/);
+    assert.doesNotMatch(dxf, /excluded-hole/);
+
+    const g = generateGeometry(c);
+    const hole = g.holes.find(h => h.kind === 'insert')!;
+    const toDxfUnits = (mm: number) => Number((mm * (unit === 'in' ? 1 / 25.4 : 1)).toFixed(9));
+    const x = toDxfUnits(hole.x - g.origin.x);
+    const y = toDxfUnits(hole.y - g.origin.y);
+    assert.ok(dxf.includes(`0\nCIRCLE\n8\nINSERT_BORES\n10\n${x}\n20\n${y}\n30\n0\n40\n${toDxfUnits(hole.radius)}`));
   }
 });
 

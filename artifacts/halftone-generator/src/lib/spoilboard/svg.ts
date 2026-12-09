@@ -11,7 +11,7 @@ const OPERATION_LABELS: Record<Operation, string> = {
   'dog-holes': 'Dog Holes',
   'engraving-grid': 'Grid Engraving',
 };
-export const CAM_NOTICE = 'SVG geometry only. Verify physical scale, registration, travel, workholding and toolpaths in CAM and on your machine. No G-code, cutter compensation or machining depths. Surfacing overhang is not a promise of safe reach or coverage.';
+export const CAM_NOTICE = 'SVG/DXF geometry only. Verify physical scale, registration, travel, workholding and toolpaths in CAM and on your machine. No G-code, cutter compensation or machining depths. Surfacing overhang is not a promise of safe reach or coverage.';
 export function createSpoilboardSvg(c: Config, operation?: Operation): string {
   const g = generateGeometry(c);
   if (g.issues.length) throw new Error('Resolve all geometry errors before exporting. ' + g.issues[0]!.message);

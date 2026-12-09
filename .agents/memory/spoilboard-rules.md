@@ -31,3 +31,9 @@ Automatic hole spacing must centre patterns within the usable board/strip area, 
 **Why:** The user rejected edge-biased, visually unbalanced hole placement and asked for a configurable minimum edge distance.
 
 **How to apply:** Use symmetric safe margins and preserve counts and pattern orientation; if a balanced safe layout cannot resolve overlaps, make no change and explain why.
+
+For combined operation layers, offer DXF with named layers as the cross-app format; retain SVG downloads as an option.
+
+**Why:** The user tested the grouped SVG in Carveco and Adobe Illustrator, and both showed it as one layer. Their workflow requires independently selectable operation layers.
+
+**How to apply:** Keep each spoilboard operation on a clearly named DXF layer, preserve the selected origin and units, and do not claim cross-app layer compatibility without validation in the target applications.
